@@ -43,7 +43,7 @@ export class Register extends BaseEntity {
   @Column({ nullable: true })
   roleId!: number;
 
-  @Column({ default: "ACTIVE" })
+  @Column({ type: "varchar", default: "ACTIVE" })
   status!: StatusType;
 
   @Column({ default: false })

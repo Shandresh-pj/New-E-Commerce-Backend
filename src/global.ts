@@ -125,6 +125,9 @@ import {
   HealthcareStockApproval,
 }                                                      from "./entities/healthcare2.entity";
 
+// Indian Festival Calendar System
+import { Festival, FestivalOccurrence, FestivalTheme, FestivalSource } from "./entities/festival.entity";
+
 // ─────────────────────────────────────────────────────────────────────────────
 // ALL_ENTITIES — the authoritative list registered with TypeORM.
 // Add any new entity class here; database.ts will pick it up automatically.
@@ -261,6 +264,12 @@ export const ALL_ENTITIES = [
   MedicineSale,
   MedicineSaleItem,
   HealthcareStockApproval,
+
+  // Indian Festival Calendar System
+  Festival,
+  FestivalOccurrence,
+  FestivalTheme,
+  FestivalSource,
 ] as const;
 
 /* ============================================================
