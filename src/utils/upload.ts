@@ -123,6 +123,7 @@ export const ALL_FILES = [
 interface UploadOptions {
   folder?: string;
   maxSize?: number;
+  maxFiles?: number;
   allowedMimeTypes?: string[];
   compressImages?: boolean;
 }
@@ -157,8 +158,8 @@ function isExtensionAllowedForMime(filename: string, mimetype: string): boolean 
 // IMAGE COMPRESSOR (Sharp)
 // ---------------------------------------------------------------------------
 export const compressImage = async (filePath: string): Promise<void> => {
+  const tempPath = `${filePath}.tmp`;
   try {
-    const tempPath = `${filePath}.tmp`;
     await sharp(filePath)
       .rotate()
       .jpeg({ quality: 80, progressive: true })
@@ -166,6 +167,11 @@ export const compressImage = async (filePath: string): Promise<void> => {
     fs.unlinkSync(filePath);
     fs.renameSync(tempPath, filePath);
   } catch (error) {
+    try {
+      if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
+    } catch {
+      // ignore cleanup errors
+    }
     console.error("Image compression failed:", error);
   }
 };
@@ -177,6 +183,7 @@ export const createUploader = (options: UploadOptions = {}) => {
   const {
     folder            = "uploads",
     maxSize           = 10 * 1024 * 1024,  // SECURITY FIX: 10MB default (was 50MB)
+    maxFiles          = 15,
     allowedMimeTypes  = ALL_FILES,
     compressImages    = true,
   } = options;
@@ -200,7 +207,9 @@ export const createUploader = (options: UploadOptions = {}) => {
       // SECURITY: Ensure destination stays within uploadPath (path traversal guard)
       const resolvedDest = path.resolve(dest);
       if (!resolvedDest.startsWith(uploadPath)) {
-        cb(new Error("Invalid upload destination"), "");
+        const err = new Error("Invalid upload destination");
+        (err as any).statusCode = 400;
+        cb(err, "");
         return;
       }
 
@@ -222,16 +231,20 @@ export const createUploader = (options: UploadOptions = {}) => {
   const fileFilter = (req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
     // Check 1: MIME type must be in allowed list
     if (!allowedMimeTypes.includes(file.mimetype)) {
-      cb(new Error(`File type not allowed: ${file.mimetype}`));
+      const err = new Error(`File type not allowed: ${file.mimetype}`);
+      (err as any).statusCode = 400;
+      cb(err);
       return;
     }
 
     // Check 2: Extension must match the declared MIME type (polyglot attack prevention)
     if (!isExtensionAllowedForMime(file.originalname, file.mimetype)) {
-      cb(new Error(
+      const err = new Error(
         `File extension does not match its type. ` +
         `Expected extension for ${file.mimetype}, got: ${path.extname(file.originalname)}`
-      ));
+      );
+      (err as any).statusCode = 400;
+      cb(err);
       return;
     }
 
@@ -243,7 +256,7 @@ export const createUploader = (options: UploadOptions = {}) => {
     fileFilter,
     limits: {
       fileSize: maxSize,
-      files: 10,       // max 10 files per request (prevent field-count DoS)
+      files: maxFiles, // prevent field-count DoS while allowing multi-field product uploads
     },
   });
 

@@ -1,4 +1,5 @@
-import { orderController, productController } from "../controllers";
+import multer from "multer";
+import { productController } from "../controllers";
 import { uploadAny } from "../utils/upload";
 import authenticateMiddleware from "../middleware/authenticate.middleware";
 import { authorize } from "../middleware/authorize";
@@ -7,6 +8,11 @@ import { UserType } from "../utils/Role-Access";
 
 const express = require("express");
 const router = express.Router();
+
+const importFileUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+});
 
 // ================= GET ALL PRODUCTS =================
 
@@ -40,7 +46,7 @@ const router = express.Router();
  *         name: product_type
  *         schema:
  *           type: string
- *           enum: [simple, variant]
+ *           enum: [single, variant]
  *         description: Filter by product structure (Optional)
  *       - in: query
  *         name: category
@@ -126,9 +132,14 @@ router.post(
   authorize({
     roles: [UserType.SUPER_ADMIN, UserType.ADMIN],
   }),
+  importFileUpload.single("file"),
   auditMiddleware("PRODUCT"),
   productController.importProducts.bind(productController)
 );
+
+// ================= SCAN BARCODE / QR =================
+router.get("/products/scan", productController.scan.bind(productController));
+router.post("/products/scan", productController.scan.bind(productController));
 
 // ================= GET PRODUCT BY ID =================
 
@@ -209,8 +220,8 @@ router.get(
  *                 description: Barcode identifier (Optional)
  *               product_type:
  *                 type: string
- *                 enum: [simple, variant]
- *                 default: simple
+ *                 enum: [single, variant]
+ *                 default: single
  *                 description: Product structural type (Optional)
  *               status:
  *                 type: string

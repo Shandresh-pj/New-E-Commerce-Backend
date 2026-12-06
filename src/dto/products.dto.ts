@@ -3,14 +3,19 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
+  IsIn,
+  IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from "class-validator";
 import { Type } from "class-transformer";
@@ -50,69 +55,84 @@ export enum ProductApprovalStatus {
 
 export class ProductUnitConversionDto {
   @IsOptional()
-  @IsNumber()
+  @IsInt()
+  @Min(1)
   id?: number;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(50)
   unit_name!: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(20)
   unit_symbol!: string;
 
   @IsNumber()
   @Min(0.000001)
+  @Max(99999999.999999)
   conversion_to_base!: number;
 
   @IsOptional()
-  @IsString()
+  @IsIn(["WEIGHT", "VOLUME", "COUNT", "LENGTH"])
   category?: string;
 
   @IsOptional()
+  @IsBoolean()
   is_sale_unit?: boolean;
 
   @IsOptional()
+  @IsBoolean()
   is_purchase_unit?: boolean;
 }
 
 export class ProductVariantDto {
   @IsOptional()
-  @IsNumber()
+  @IsInt()
+  @Min(1)
   Id?: number;
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
+  @Min(0)
   CompanyId?: number;
 
   @IsOptional()
+  @ValidateIf((_o, value) => value !== undefined && value !== null && String(value).trim() !== "")
   @IsString()
   @Matches(/^\d{8,14}$/, { message: "Barcode must be 8–14 digits" })
   Barcode?: string;
 
   @IsNumber()
   @Min(0)
+  @Max(99999999.99)
   Price!: number;
 
-  @IsNumber()
+  @IsInt()
   @Min(0)
+  @Max(2147483647)
   Stock!: number;
 
-  @IsNumber()
+  @IsInt()
+  @Min(1)
   @IsNotEmpty()
   ProductAttributeId!: number;
 
-  @IsNumber()
+  @IsInt()
+  @Min(1)
   @IsNotEmpty()
   ProductAttributeValueId!: number;
 }
 
 export class ProductAttributeValueLinkDto {
-  @IsNumber()
+  @IsInt()
+  @Min(1)
   @IsNotEmpty()
   ProductAttributeId!: number;
 
-  @IsNumber()
+  @IsInt()
+  @Min(1)
   @IsNotEmpty()
   ProductAttributeValueId!: number;
 }
@@ -131,27 +151,33 @@ export class CreateProductDto {
 
   @IsNumber()
   @Min(0)
+  @Max(9999999999.99)
   price!: number;
 
   @IsOptional()
+  @ValidateIf((_o, value) => value !== undefined && value !== null && String(value).trim() !== "")
   @IsString()
   @Matches(/^\d{8,14}$/, { message: "barcode must be 8–14 digits" })
   barcode?: string;
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
+  @Min(1)
   registration_id?: number;
 
-  @IsNumber()
+  @IsInt()
   @Min(0)
+  @Max(2147483647)
   stock!: number;
 
   @IsOptional()
   @IsString()
+  @MaxLength(50)
   base_unit?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   category?: string;
 
   @IsOptional()
@@ -163,32 +189,37 @@ export class CreateProductDto {
   sale_channel?: SaleChannel;
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
   @Min(0)
+  @Max(2147483647)
   stock_in_hand?: number;
 
   @IsOptional()
-  @IsString()
-  status?: string;
+  @IsEnum(ProductStatus)
+  status?: ProductStatus;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(9999999999.99)
   purchase_cost?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(9999999999.99)
   retail_price?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(9999999999.99)
   wholesale_price?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(9999999999.99)
   dealer_price?: number;
 
   @IsOptional()
@@ -210,13 +241,15 @@ export class CreateProductDto {
   unit_conversions?: ProductUnitConversionDto[];
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
   @Min(0)
+  @Max(2147483647)
   low_stock_threshold?: number;
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
   @Min(0)
+  @Max(2147483647)
   critical_stock_threshold?: number;
 
   @IsOptional()
@@ -272,24 +305,29 @@ export class UpdateProductDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(9999999999.99)
   price?: number;
 
   @IsOptional()
+  @ValidateIf((_o, value) => value !== undefined && value !== null && String(value).trim() !== "")
   @IsString()
   @Matches(/^\d{8,14}$/, { message: "barcode must be 8–14 digits" })
   barcode?: string;
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
   @Min(0)
+  @Max(2147483647)
   stock?: number;
 
   @IsOptional()
   @IsString()
+  @MaxLength(50)
   base_unit?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   category?: string;
 
   @IsOptional()
@@ -301,13 +339,14 @@ export class UpdateProductDto {
   sale_channel?: SaleChannel;
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
   @Min(0)
+  @Max(2147483647)
   stock_in_hand?: number;
 
   @IsOptional()
-  @IsString()
-  status?: string;
+  @IsEnum(ProductStatus)
+  status?: ProductStatus;
 
   @IsOptional()
   @IsEnum(ProductApprovalStatus)
@@ -316,21 +355,25 @@ export class UpdateProductDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(9999999999.99)
   purchase_cost?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(9999999999.99)
   retail_price?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(9999999999.99)
   wholesale_price?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(9999999999.99)
   dealer_price?: number;
 
   @IsOptional()
@@ -353,16 +396,18 @@ export class UpdateProductDto {
 
   /** JSON-stringified array of existing gallery image paths to retain */
   @IsOptional()
-  existing_images?: string;
+  existing_images?: any;
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
   @Min(0)
+  @Max(2147483647)
   low_stock_threshold?: number;
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
   @Min(0)
+  @Max(2147483647)
   critical_stock_threshold?: number;
 
   @IsOptional()
@@ -375,7 +420,9 @@ export class UpdateProductDto {
   branch_id?: any;
 
   @IsOptional()
-  registration_id?: any;
+  @IsInt()
+  @Min(1)
+  registration_id?: number;
 
   @IsOptional()
   registrationId?: any;

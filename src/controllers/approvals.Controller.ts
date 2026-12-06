@@ -4,6 +4,7 @@ import { ProductApproval, ApprovalStatus, ApprovalActionType } from "../entities
 import { Product } from "../entities/products";
 import { ProductVariant } from "../entities/productVariant";
 import { ProductAttributeValueProduct } from "../entities/productAttribute";
+import { ProductUnitConversion, UnitCategory } from "../entities/unit.entity";
 import { StockLog } from "../entities/stock";
 import { ApiError } from "../exceptions/ApiError";
 import { TenantService } from "../middleware/tenantFilter.middleware";
@@ -11,7 +12,8 @@ import { UserType } from "../utils/Role-Access";
 import { io } from "../socket/socket";
 import { Notification } from "../entities/notification";
 import { AuditLog } from "../entities/auditLogs";
-import { ProductApprovalStatus } from "../dto";
+import { ProductApprovalStatus, ProductType, SaleChannel } from "../dto";
+import { normalizeProductDate, normalizeUnitCategory, parsePositiveIntId } from "../utils/productNormalizer";
 
 export class ApprovalsController {
 
@@ -63,9 +65,10 @@ export class ApprovalsController {
     try {
       const repo = dataSource.getRepository(ProductApproval);
       const baseWhere = TenantService.scopeWhere(req.user);
+      const id = parsePositiveIntId(req.params.id, "approval ID");
 
       const data = await repo.findOne({
-        where: { ...baseWhere, id: Number(req.params.id) },
+        where: { ...baseWhere, id },
         relations: { product: true }
       });
 
@@ -89,8 +92,8 @@ export class ApprovalsController {
     await qr.startTransaction();
 
     try {
-      const id = Number(req.params.id);
-      const { action, comment } = req.body; // action: 'APPROVE' | 'REJECT' | 'CANCEL' | 'CHANGES_REQUESTED'
+      const id = parsePositiveIntId(req.params.id, "approval ID");
+      const { action, comment } = req.body || {}; // action: 'APPROVE' | 'REJECT' | 'CANCEL' | 'CHANGES_REQUESTED'
       const user = req.user;
 
       const approvalRepo = qr.manager.getRepository(ProductApproval);
@@ -174,12 +177,14 @@ export class ApprovalsController {
       await qr.commitTransaction();
 
       // Realtime websocket updates
-      io.emit("approval-update", {
-        id: request.id,
-        status: request.status,
-        action_type: request.action_type,
-        message: `Approval request for "${request.new_values?.name || 'Stock Adjustment'}" was ${request.status.toLowerCase()}`
-      });
+      if (io) {
+        io.emit("approval-update", {
+          id: request.id,
+          status: request.status,
+          action_type: request.action_type,
+          message: `Approval request for "${request.new_values?.name || 'Stock Adjustment'}" was ${request.status.toLowerCase()}`
+        });
+      }
 
       // Notify users
       try {
@@ -190,7 +195,9 @@ export class ApprovalsController {
           product_id: request.product_id ?? undefined,
         });
         await notificationRepo.save(notification);
-        io.emit("new-notification", notification);
+        if (io) {
+          io.emit("new-notification", notification);
+        }
       } catch (nErr) {
         console.error("Notification Error:", nErr);
       }
@@ -202,7 +209,9 @@ export class ApprovalsController {
       });
 
     } catch (err) {
-      await qr.rollbackTransaction();
+      if (qr.isTransactionActive) {
+        await qr.rollbackTransaction();
+      }
       next(err);
     } finally {
       await qr.release();
@@ -211,7 +220,7 @@ export class ApprovalsController {
 
   // ================= BULK ACTIONS =================
   async bulkAction(req: any, res: Response, next: NextFunction) {
-    const { ids, action, comment } = req.body; // ids: number[], action: 'APPROVE' | 'REJECT'
+    const { ids, action, comment } = req.body || {}; // ids: number[], action: 'APPROVE' | 'REJECT'
     const user = req.user;
 
     const isAuthorized = user.isSuperAdmin || user.userType === UserType.SUPER_ADMIN || user.userType === UserType.ADMIN;
@@ -293,14 +302,18 @@ export class ApprovalsController {
         await qr.commitTransaction();
         processed.push(id);
 
-        io.emit("approval-update", {
-          id: request.id,
-          status: request.status,
-          action_type: request.action_type
-        });
+        if (io) {
+          io.emit("approval-update", {
+            id: request.id,
+            status: request.status,
+            action_type: request.action_type
+          });
+        }
 
       } catch (err: any) {
-        await qr.rollbackTransaction();
+        if (qr.isTransactionActive) {
+          await qr.rollbackTransaction();
+        }
         failed.push({ id, error: err.message || "Failed to process approval" });
       } finally {
         await qr.release();
@@ -323,39 +336,63 @@ export class ApprovalsController {
         name,
         description,
         price,
+        purchase_cost,
+        retail_price,
+        wholesale_price,
+        dealer_price,
         stock,
+        base_unit,
         barcode,
         category,
         registration_id,
         product_type,
+        sale_channel,
         stock_in_hand,
         status,
         low_stock_threshold,
         critical_stock_threshold,
+        manufacture_date,
+        expiry_date,
         image,
         images,
         video,
         variants,
-        attribute_values
-      } = request.new_values;
+        attribute_values,
+        unit_conversions,
+      } = request.new_values || {};
+
+      const normalizedMfgDate = manufacture_date !== undefined
+        ? normalizeProductDate(manufacture_date, "manufacture_date") ?? null
+        : null;
+      const normalizedExpDate = expiry_date !== undefined
+        ? normalizeProductDate(expiry_date, "expiry_date") ?? null
+        : null;
 
       const product = productRepo.create({
         name,
-        description,
+        description: description ?? null,
         price,
+        purchase_cost: purchase_cost !== undefined && purchase_cost !== null ? Number(purchase_cost) : null,
+        retail_price: retail_price !== undefined && retail_price !== null ? Number(retail_price) : null,
+        wholesale_price: wholesale_price !== undefined && wholesale_price !== null ? Number(wholesale_price) : null,
+        dealer_price: dealer_price !== undefined && dealer_price !== null ? Number(dealer_price) : null,
         stock,
-        barcode,
-        category,
+        base_unit: base_unit || "Piece",
+        barcode: barcode ?? null,
+        category: category ?? null,
         registration_id: registration_id || request.requested_by_id,
-        product_type,
-        stock_in_hand,
+        product_type: product_type || ProductType.SINGLE,
+        sale_channel: sale_channel || SaleChannel.BOTH,
+        stock_in_hand: stock_in_hand !== undefined ? Number(stock_in_hand) : stock,
         status: status || "active",
         approval_status: ProductApprovalStatus.APPROVED,
         low_stock_threshold: low_stock_threshold !== undefined ? Number(low_stock_threshold) : 5,
         critical_stock_threshold: critical_stock_threshold !== undefined ? Number(critical_stock_threshold) : 2,
-        image,
+        manufacture_date: normalizedMfgDate,
+        expiry_date: normalizedExpDate,
+        image: image ?? null,
         images: images || [],
-        video,
+        video: video ?? null,
       });
 
       await productRepo.save(product);
@@ -367,7 +404,7 @@ export class ApprovalsController {
           return variantRepo.create({
             CompanyId: v.CompanyId ?? 0,
             ProductId: product.id,
-            Barcode: v.Barcode,
+            Barcode: v.Barcode || null,
             Price: v.Price,
             Stock: v.Stock,
             ProductAttributeId: v.ProductAttributeId,
@@ -380,13 +417,39 @@ export class ApprovalsController {
       // Save attribute links
       if (Array.isArray(attribute_values) && attribute_values.length > 0) {
         const linkRepo = manager.getRepository(ProductAttributeValueProduct);
-        const linkEntities = attribute_values.map((item: any) => {
-          return linkRepo.create({
-            ProductId: product.id,
-            ProductAttributeValueId: item.ProductAttributeValueId,
-          });
+        const seenAttrValIds = new Set<number>();
+        const uniqueAttrs = attribute_values.filter((item: any) => {
+          const id = Number(item?.ProductAttributeValueId);
+          if (!id || seenAttrValIds.has(id)) return false;
+          seenAttrValIds.add(id);
+          return true;
         });
-        await linkRepo.save(linkEntities);
+        if (uniqueAttrs.length > 0) {
+          const linkEntities = uniqueAttrs.map((item: any) =>
+            linkRepo.create({
+              ProductId: product.id,
+              ProductAttributeValueId: item.ProductAttributeValueId,
+            })
+          );
+          await linkRepo.save(linkEntities);
+        }
+      }
+
+      // Save unit conversions
+      if (Array.isArray(unit_conversions) && unit_conversions.length > 0) {
+        const ucRepo = manager.getRepository(ProductUnitConversion);
+        const ucEntities = unit_conversions.map((uc: any) =>
+          ucRepo.create({
+            product_id: product.id,
+            category: normalizeUnitCategory(uc.category) as UnitCategory,
+            unit_name: uc.unit_name,
+            unit_symbol: uc.unit_symbol || uc.unit_name,
+            conversion_to_base: Number(uc.conversion_to_base) || 1.0,
+            is_sale_unit: uc.is_sale_unit !== false,
+            is_purchase_unit: uc.is_purchase_unit !== false,
+          })
+        );
+        await ucRepo.save(ucEntities);
       }
 
       request.product_id = product.id;
@@ -401,36 +464,57 @@ export class ApprovalsController {
         name,
         description,
         price,
+        purchase_cost,
+        retail_price,
+        wholesale_price,
+        dealer_price,
         stock,
+        base_unit,
         barcode,
         category,
         product_type,
+        sale_channel,
         stock_in_hand,
         status,
         low_stock_threshold,
         critical_stock_threshold,
+        manufacture_date,
+        expiry_date,
         image,
         images,
         video,
         variants,
-        attribute_values
-      } = request.new_values;
+        attribute_values,
+        unit_conversions,
+      } = request.new_values || {};
 
       product.name = name ?? product.name;
-      product.description = description ?? product.description;
+      if (description !== undefined) product.description = description;
       product.price = price ?? product.price;
-      product.barcode = barcode ?? product.barcode;
+      if (purchase_cost !== undefined) product.purchase_cost = purchase_cost !== null ? Number(purchase_cost) : null;
+      if (retail_price !== undefined) product.retail_price = retail_price !== null ? Number(retail_price) : null;
+      if (wholesale_price !== undefined) product.wholesale_price = wholesale_price !== null ? Number(wholesale_price) : null;
+      if (dealer_price !== undefined) product.dealer_price = dealer_price !== null ? Number(dealer_price) : null;
+      if (barcode !== undefined) product.barcode = barcode;
       product.stock = stock ?? product.stock;
-      product.category = category ?? product.category;
+      if (base_unit !== undefined) product.base_unit = base_unit;
+      if (category !== undefined) product.category = category;
       product.product_type = product_type ?? product.product_type;
+      if (sale_channel !== undefined) product.sale_channel = sale_channel;
       product.stock_in_hand = stock_in_hand ?? product.stock_in_hand;
       product.status = status ?? product.status;
       product.low_stock_threshold = low_stock_threshold !== undefined ? Number(low_stock_threshold) : product.low_stock_threshold;
       product.critical_stock_threshold = critical_stock_threshold !== undefined ? Number(critical_stock_threshold) : product.critical_stock_threshold;
+      if (manufacture_date !== undefined) {
+        product.manufacture_date = normalizeProductDate(manufacture_date, "manufacture_date") ?? null;
+      }
+      if (expiry_date !== undefined) {
+        product.expiry_date = normalizeProductDate(expiry_date, "expiry_date") ?? null;
+      }
 
-      if (video) product.video = video;
-      if (images) product.images = images;
-      if (image) product.image = image;
+      if (video !== undefined) product.video = video;
+      if (images !== undefined) product.images = images;
+      if (image !== undefined) product.image = image;
       product.approval_status = ProductApprovalStatus.APPROVED;
 
       await productRepo.save(product);
@@ -445,7 +529,7 @@ export class ApprovalsController {
             return variantRepo.create({
               CompanyId: v.CompanyId ?? 0,
               ProductId: product.id,
-              Barcode: v.Barcode,
+              Barcode: v.Barcode || null,
               Price: v.Price,
               Stock: v.Stock,
               ProductAttributeId: v.ProductAttributeId,
@@ -462,13 +546,43 @@ export class ApprovalsController {
         await linkRepo.delete({ ProductId: product.id });
 
         if (Array.isArray(attribute_values) && attribute_values.length > 0) {
-          const linkEntities = attribute_values.map((item: any) => {
-            return linkRepo.create({
-              ProductId: product.id,
-              ProductAttributeValueId: item.ProductAttributeValueId,
-            });
+          const seenAttrValIds = new Set<number>();
+          const uniqueAttrs = attribute_values.filter((item: any) => {
+            const id = Number(item?.ProductAttributeValueId);
+            if (!id || seenAttrValIds.has(id)) return false;
+            seenAttrValIds.add(id);
+            return true;
           });
-          await linkRepo.save(linkEntities);
+          if (uniqueAttrs.length > 0) {
+            const linkEntities = uniqueAttrs.map((item: any) =>
+              linkRepo.create({
+                ProductId: product.id,
+                ProductAttributeValueId: item.ProductAttributeValueId,
+              })
+            );
+            await linkRepo.save(linkEntities);
+          }
+        }
+      }
+
+      // Sync unit conversions
+      if (unit_conversions !== undefined) {
+        const ucRepo = manager.getRepository(ProductUnitConversion);
+        await ucRepo.delete({ product_id: product.id });
+
+        if (Array.isArray(unit_conversions) && unit_conversions.length > 0) {
+          const ucEntities = unit_conversions.map((uc: any) =>
+            ucRepo.create({
+              product_id: product.id,
+              category: normalizeUnitCategory(uc.category) as UnitCategory,
+              unit_name: uc.unit_name,
+              unit_symbol: uc.unit_symbol || uc.unit_name,
+              conversion_to_base: Number(uc.conversion_to_base) || 1.0,
+              is_sale_unit: uc.is_sale_unit !== false,
+              is_purchase_unit: uc.is_purchase_unit !== false,
+            })
+          );
+          await ucRepo.save(ucEntities);
         }
       }
 
@@ -478,7 +592,7 @@ export class ApprovalsController {
         throw new Error("Product for stock adjustment not found");
       }
 
-      const { quantity, action } = request.new_values;
+      const { quantity, action } = request.new_values || {};
 
       const oldStock = product.stock;
 

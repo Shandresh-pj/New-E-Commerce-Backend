@@ -40,8 +40,8 @@ export class ProductVariant {
   })
   Product!: Product;
 
-  @Column({ nullable: true })
-  Barcode!: string;
+  @Column({ type: "varchar", nullable: true })
+  Barcode!: string | null;
 
   @Column("decimal", {
     precision: 10,

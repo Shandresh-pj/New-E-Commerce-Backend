@@ -1,4 +1,4 @@
-﻿import { Request, Response, NextFunction } from "express";
+import { Request, Response, NextFunction } from "express";
 
 interface CustomError extends Error {
   status?: number;
@@ -73,9 +73,46 @@ const errorHandler = (
     message = "Invalid parameters or invalid ID data format";
   }
 
-  if (error.code === "23502") {
+  if (error.code === "22007" || error.code === "22008" || error.code === "ER_TRUNCATED_WRONG_VALUE") {
+    statusCode = 400;
+    message = "Invalid date or time format";
+  }
+
+  if (error.code === "22001" || error.code === "ER_DATA_TOO_LONG") {
+    statusCode = 400;
+    message = "Input value exceeds maximum allowed length";
+  }
+
+  if (error.code === "22003" || error.code === "ER_WARN_DATA_OUT_OF_RANGE") {
+    statusCode = 400;
+    message = "Numeric value is out of range";
+  }
+
+  if (error.code === "23502" || error.code === "ER_BAD_NULL_ERROR") {
     statusCode = 400;
     message = "Required column value cannot be null";
+  }
+
+  if (error.code === "23514") {
+    statusCode = 400;
+    message = "Input value violates column constraints";
+  }
+
+  /* ── UPLOAD & JSON PARSE ERRORS ─────────────────────────────────────── */
+  if (error.name === "MulterError") {
+    statusCode = error.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    message = error.message || "File upload error";
+  } else if (
+    error.message?.startsWith("File type not allowed:") ||
+    error.message?.startsWith("File extension does not match its type")
+  ) {
+    statusCode = 400;
+    message = error.message || "File upload error";
+  }
+
+  if ((error as any).type === "entity.parse.failed" || (error instanceof SyntaxError && "body" in error)) {
+    statusCode = 400;
+    message = "Invalid JSON request body";
   }
 
   /* ── TYPEORM ERRORS ─────────────────────────────────────────────────── */
