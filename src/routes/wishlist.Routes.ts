@@ -16,7 +16,12 @@ const router = Router();
 // The global auth gate (app.ts) guarantees a valid token before this
 // router runs, so req.user.id is always present here.
 function getUserId(req: AuthRequest): number {
-  return Number((req.user as JwtPayload)?.id);
+  const payload = req.user as JwtPayload | undefined;
+  const id = Number(payload?.userId ?? payload?.id ?? payload?.user_id);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new ApiError(401, "Unauthorized");
+  }
+  return id;
 }
 
 /**
@@ -50,7 +55,7 @@ const addWishlistItem = async (req: AuthRequest, res: Response, next: NextFuncti
       .getRepository(Product)
       .findOne({ where: { id: productId } });
 
-    if (!product || product.status !== ProductStatus.ACTIVE) {
+    if (!product || product.is_deleted || product.status !== ProductStatus.ACTIVE) {
       throw new ApiError(404, "Product not found");
     }
 

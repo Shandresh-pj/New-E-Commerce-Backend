@@ -1569,7 +1569,7 @@ public async deleteUser( req:any, res:any ){
   @Middleware([authenticateMiddleware])
   public async getMyPermissions(req: any, res: any) {
     try {
-      const data = await PermissionService.getUserAccess(req.user.userId);
+      const data = await PermissionService.getUserAccess(req.user.userId, req.user);
       return res.status(200).json({
         success: true,
         ...data,

@@ -122,10 +122,7 @@ router.get(
 router.get(
   "/profile/:id",
   authenticateMiddleware,
-  authorize({
-    menu: "Profile",
-    action: "READ"
-  }),
+  authorize(),
   profileController.getById.bind(profileController)
 );
 
@@ -289,9 +286,7 @@ router.delete(
   "/profile/:id",
   authenticateMiddleware,
   authorize({
-    roles: [UserType.SUPER_ADMIN, UserType.ADMIN],
-    menu: "Profile",
-    action: "DELETE"
+    roles: [UserType.SUPER_ADMIN, UserType.ADMIN, UserType.CUSTOMER],
   }),
   profileController.delete.bind(profileController)
 );

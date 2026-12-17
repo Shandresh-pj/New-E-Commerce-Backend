@@ -390,9 +390,9 @@ export class RoleAccessController {
       if (level === "branch")   { where.user_id    = IsNull(); }
       if (level === "employee" && !user_id) { where.user_id = Not(IsNull()); }
 
-      // Tenant scoping: non-SA users only see records for their own company
+      // Tenant scoping: non-SA users only see records for their own company unless querying global role template
       const u = req.user;
-      if (!u.isSuperAdmin && u.userType !== UserType.SUPER_ADMIN) {
+      if (!u.isSuperAdmin && u.userType !== UserType.SUPER_ADMIN && level !== "global") {
         if (u.companyId) where.company_id = u.companyId;
         if (u.branchId)  where.branch_id  = u.branchId;
       }

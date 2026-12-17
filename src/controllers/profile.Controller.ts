@@ -33,6 +33,16 @@ import validate from "../middleware/validate";
 export class ProfileController{
 
 
+  private isPrivilegedProfileActor(req: any): boolean {
+    if (req.user?.isSuperAdmin) return true;
+    const ut = req.user?.userType || req.user?.user_type;
+    return ut === "Admin" || ut === "Super_Admin";
+  }
+
+  private getSessionUserId(req: any): number {
+    return Number(req.user?.id || req.user?.userId || req.user?.user_id || 0);
+  }
+
 // =====================================
 // CREATE
 // =====================================
@@ -49,80 +59,75 @@ res:any
 
 try{
 
-const repo=
-dataSource.getRepository(
-User
-);
+const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+const rawPassword = req.body?.password ? String(req.body.password) : "";
 
-const exists=
-await repo.findOne({
-
-where:{
-email:req.body.email
+if (!name || !email) {
+  return res.status(400).json({
+    success: false,
+    message: "Name and email are required",
+  });
 }
 
-});
-
-if(exists){
-
-return res.status(400)
-.json({
-
-success:false,
-message:"Email already exists"
-
-});
-
+if (!rawPassword || rawPassword.length < 6) {
+  return res.status(400).json({
+    success: false,
+    message: "Password must be at least 6 characters",
+  });
 }
 
-const hashedPassword=
-await bcrypt.hash(
-req.body.password,
-12
-);
+const requestedType = String(req.body?.usertype || req.body?.userType || "").trim();
+const isCustomerCreate = requestedType.toLowerCase() === "customer";
+const repo: any = isCustomerCreate
+  ? dataSource.getRepository(Register)
+  : dataSource.getRepository(User);
+
+const exists = await repo.findOne({
+  where: { email },
+});
+
+if (exists) {
+  return res.status(400).json({
+    success: false,
+    message: "Email already exists",
+  });
+}
+
+const hashedPassword = await bcrypt.hash(rawPassword, 12);
 
 const imgFile = req.files && !Array.isArray(req.files) ? ((req.files as any)['image']?.[0] || (req.files as any)['profile_image']?.[0]) : req.file;
 const bgFile = req.files && !Array.isArray(req.files) ? ((req.files as any)['background_image']?.[0] || (req.files as any)['cover_image']?.[0]) : undefined;
 
-const image = imgFile ? `/uploads/images/${imgFile.filename}` : undefined;
+const image = imgFile ? `/uploads/images/${imgFile.filename}` : (req.body?.image || undefined);
 const background_image = bgFile ? `/uploads/images/${bgFile.filename}` : req.body.background_image;
 
-const user=
-repo.create({
+const payload: any = {
+  name,
+  email,
+  password: hashedPassword,
+  mobilenumber: req.body.mobilenumber ?? req.body.phone ?? "",
+  address: req.body.address ?? "",
+  status: req.body.status || (isCustomerCreate ? "ACTIVE" : "Active"),
+  image,
+};
 
-name:req.body.name,
+if (!isCustomerCreate) {
+  payload.background_image = background_image;
+}
 
-email:req.body.email,
+const user = repo.create(payload);
+const saved = await repo.save(user);
 
-password:hashedPassword,
+const {
+  password,
+  ...safeUser
+} = saved as any;
 
-mobilenumber:req.body.mobilenumber,
-
-address:req.body.address,
-
-status:req.body.status,
-
-image:image,
-
-background_image:background_image
-
-});
-
-const saved=
-await repo.save(user);
-
-const{
-password,
-...safeUser
-}=saved;
-
-return res.status(201)
-.json({
-
-success:true,
-message:"Profile created successfully",
-data:safeUser
-
+return res.status(201).json({
+  success: true,
+  message: "Profile created successfully",
+  data: safeUser,
 });
 
 }
@@ -169,26 +174,25 @@ authenticateMiddleware
         });
       }
 
-      const { Register } = require("../entities/register");
-      let repo = dataSource.getRepository(User);
-      let isCustomer = false;
+      const sessionUserId = this.getSessionUserId(req);
+      const userRepo = dataSource.getRepository(User);
+      const registerRepo = dataSource.getRepository(Register);
+      const preferCustomer =
+        (req.user.userType === "Customer" && sessionUserId === userId) ||
+        req.user.userType === "Customer";
 
-      if (req.user && req.user.id === userId) {
-        isCustomer = req.user.userType === "Customer";
+      let user: any = null;
+      if (preferCustomer) {
+        user = await registerRepo.findOne({ where: { id: userId } });
+        if (!user) {
+          user = await userRepo.findOne({ where: { id: userId } });
+        }
       } else {
-        const existsInUser = await repo.findOne({ where: { id: userId } });
-        if (!existsInUser) {
-          isCustomer = true;
+        user = await userRepo.findOne({ where: { id: userId } });
+        if (!user) {
+          user = await registerRepo.findOne({ where: { id: userId } });
         }
       }
-
-      if (isCustomer) {
-        repo = dataSource.getRepository(Register) as any;
-      }
-
-      const user = await repo.findOne({
-        where: { id: userId }
-      });
 
       if (!user) {
         return res.status(404).json({
@@ -197,10 +201,7 @@ authenticateMiddleware
         });
       }
 
-      if (
-        !req.user?.isSuperAdmin &&
-        req.user?.id !== user.id
-      ) {
+      if (!this.isPrivilegedProfileActor(req) && sessionUserId !== user.id) {
         return res.status(403).json({
           success: false,
           message: "Forbidden"
@@ -359,26 +360,33 @@ message:error.message
         });
       }
 
-      const { Register } = require("../entities/register");
-      let repo = dataSource.getRepository(User);
-      let isCustomer = false;
+      const sessionUserId = this.getSessionUserId(req);
+      const userRepo = dataSource.getRepository(User);
+      const registerRepo = dataSource.getRepository(Register);
+      const preferCustomer = req.user?.userType === "Customer";
 
-      if (req.user && req.user.id === userId) {
-        isCustomer = req.user.userType === "Customer";
-      } else {
-        const existsInUser = await repo.findOne({ where: { id: userId } });
-        if (!existsInUser) {
+      let repo: any = userRepo;
+      let isCustomer = false;
+      let user: any = null;
+
+      if (preferCustomer) {
+        user = await registerRepo.findOne({ where: { id: userId } });
+        if (user) {
+          repo = registerRepo;
           isCustomer = true;
+        } else {
+          user = await userRepo.findOne({ where: { id: userId } });
+        }
+      } else {
+        user = await userRepo.findOne({ where: { id: userId } });
+        if (!user) {
+          user = await registerRepo.findOne({ where: { id: userId } });
+          if (user) {
+            repo = registerRepo;
+            isCustomer = true;
+          }
         }
       }
-
-      if (isCustomer) {
-        repo = dataSource.getRepository(Register) as any;
-      }
-
-      const user = await repo.findOne({
-        where: { id: userId }
-      });
 
       if (!user) {
         return res.status(404).json({
@@ -387,29 +395,26 @@ message:error.message
         });
       }
 
-      // self or super admin
-      if (
-        !req.user.isSuperAdmin &&
-        req.user.id !== user.id
-      ) {
+      // self or privileged admin
+      if (!this.isPrivilegedProfileActor(req) && sessionUserId !== user.id) {
         return res.status(403).json({
           success: false,
           message: "Forbidden"
         });
       }
 
-      const emailExists = await repo.findOne({
-        where: { email: req.body.email }
-      });
-
-      if (
-        emailExists &&
-        emailExists.id !== user.id
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Email already exists"
+      const nextEmail = typeof req.body?.email === "string" ? req.body.email.trim() : undefined;
+      if (nextEmail && nextEmail !== user.email) {
+        const emailExists = await repo.findOne({
+          where: { email: nextEmail }
         });
+
+        if (emailExists && emailExists.id !== user.id) {
+          return res.status(400).json({
+            success: false,
+            message: "Email already exists"
+          });
+        }
       }
 
       const imgFile = req.files && !Array.isArray(req.files) ? ((req.files as any)['image']?.[0] || (req.files as any)['profile_image']?.[0]) : req.file;
@@ -417,18 +422,19 @@ message:error.message
 
       const image = imgFile
         ? `/uploads/images/${imgFile.filename}`
-        : (req.body.image !== undefined ? req.body.image : user.image);
+        : (req.body?.image !== undefined ? req.body.image : user.image);
 
       const background_image = bgFile
         ? `/uploads/images/${bgFile.filename}`
-        : (req.body.background_image !== undefined ? req.body.background_image : user.background_image);
+        : (req.body?.background_image !== undefined ? req.body.background_image : user.background_image);
 
+      const incomingMobile = req.body?.mobilenumber ?? req.body?.phone;
       const updateData: any = {
-        name: req.body.name,
-        email: req.body.email,
-        mobilenumber: req.body.mobilenumber,
-        address: req.body.address,
-        status: req.body.status,
+        name: req.body?.name !== undefined ? String(req.body.name).trim() : user.name,
+        email: nextEmail ?? user.email,
+        mobilenumber: incomingMobile !== undefined ? String(incomingMobile) : user.mobilenumber,
+        address: req.body?.address !== undefined ? String(req.body.address) : user.address,
+        status: req.body?.status !== undefined ? req.body.status : user.status,
         image: image,
       };
 
@@ -467,13 +473,6 @@ authenticateMiddleware
     res: any
   ) {
     try {
-      if (!req.user.isSuperAdmin) {
-        return res.status(403).json({
-          success: false,
-          message: "Only Super Admin"
-        });
-      }
-
       const userId = Number(req.params.id);
       if (isNaN(userId)) {
         return res.status(400).json({
@@ -482,20 +481,30 @@ authenticateMiddleware
         });
       }
 
-      const { Register } = require("../entities/register");
-      let repo = dataSource.getRepository(User);
-      let isCustomer = false;
-
-      const existsInUser = await repo.findOne({ where: { id: userId } });
-      if (!existsInUser) {
-        isCustomer = true;
+      const sessionUserId = this.getSessionUserId(req);
+      if (!this.isPrivilegedProfileActor(req) && sessionUserId !== userId) {
+        return res.status(403).json({
+          success: false,
+          message: "Forbidden"
+        });
       }
 
-      if (isCustomer) {
-        repo = dataSource.getRepository(Register) as any;
-      }
+      const userRepo = dataSource.getRepository(User);
+      const registerRepo = dataSource.getRepository(Register);
+      const preferCustomer = req.user?.userType === "Customer";
 
-      const result = await repo.delete(userId);
+      let result: any = { affected: 0 };
+      if (preferCustomer) {
+        result = await registerRepo.delete(userId);
+        if (!result.affected) {
+          result = await userRepo.delete(userId);
+        }
+      } else {
+        result = await userRepo.delete(userId);
+        if (!result.affected) {
+          result = await registerRepo.delete(userId);
+        }
+      }
 
       if (!result.affected) {
         return res.status(404).json({
@@ -506,7 +515,8 @@ authenticateMiddleware
 
       return res.json({
         success: true,
-        message: "Deleted successfully"
+        message: "Deleted successfully",
+        data: { id: userId },
       });
     } catch (error: any) {
       return res.status(500).json({
@@ -616,7 +626,7 @@ authenticateMiddleware
         return res.status(400).json({ success: false, message: "Invalid address ID" });
       }
 
-      const { label, name, phone, line1, line2, city, state, pincode, isDefault, receiver_type, receiverType, latitude, longitude, lat, lng } = req.body;
+      const { label, name, receiver_name, phone, line1, line2, city, state, pincode, isDefault, receiver_type, receiverType, latitude, longitude, lat, lng } = req.body;
       const repository = dataSource.getRepository(UserAddress);
 
       const address = await repository.findOne({
@@ -636,7 +646,7 @@ authenticateMiddleware
 
       await repository.update(addressId, {
         label: label || address.label,
-        name: name || address.name,
+        name: name || receiver_name || address.name,
         phone: phone || address.phone,
         line1: line1 || address.line1,
         line2: line2 ?? address.line2,
@@ -715,7 +725,13 @@ authenticateMiddleware
       await repository.update({ userId }, { isDefault: false });
       await repository.update(addressId, { isDefault: true });
 
-      return res.json({ success: true, message: "Default address updated successfully" });
+      const updated = await repository.findOneBy({ id: addressId });
+
+      return res.json({
+        success: true,
+        message: "Default address updated successfully",
+        data: updated,
+      });
     } catch (error) {
       next(error);
     }

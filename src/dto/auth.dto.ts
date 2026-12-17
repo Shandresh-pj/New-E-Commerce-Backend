@@ -108,13 +108,13 @@ export class CreateProfileDto {
   @MinLength(6)
   password!: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  mobilenumber!: string;
+  mobilenumber?: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  address!: string;
+  address?: string;
 
   @IsFile(
     { mime: FILE_TYPES.IMAGES, maxSize: 5 * 1024 * 1024, required: false },
@@ -123,37 +123,39 @@ export class CreateProfileDto {
   @IsOptional()
   image?: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  usertype!: string;
+  usertype?: string;
 
   @IsOptional()
   @IsString()
   logintype?: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  status!: string;
+  status?: string;
 }
 
 /**
- * UpdateProfileDto — user self-update.
+ * UpdateProfileDto — user self-update (all fields optional for partial updates).
  */
 export class UpdateProfileDto {
+  @IsOptional()
   @IsString()
   @IsNotEmpty()
-  name!: string;
+  name?: string;
 
+  @IsOptional()
   @IsEmail()
-  email!: string;
+  email?: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  mobilenumber!: string;
+  mobilenumber?: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  address!: string;
+  address?: string;
 
   @IsFile(
     { mime: FILE_TYPES.IMAGES, maxSize: 5 * 1024 * 1024, required: false },
