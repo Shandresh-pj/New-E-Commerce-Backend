@@ -7,7 +7,23 @@ interface CacheEntry {
 
 const requestCache = new Map<string, CacheEntry>();
 
-const DUPLICATE_WINDOW = 5000; // 5 seconds
+const DUPLICATE_WINDOW = 2000; // 2 seconds
+
+const DEDUP_EXEMPT_PREFIXES = [
+  "/api/cart",
+  "/api/wishlist",
+  "/api/address",
+  "/cart",
+  "/wishlist",
+  "/address",
+];
+
+function isDedupExempt(url: string): boolean {
+  const pathOnly = (url || "").split("?")[0].toLowerCase();
+  return DEDUP_EXEMPT_PREFIXES.some(
+    (prefix) => pathOnly === prefix || pathOnly.startsWith(`${prefix}/`)
+  );
+}
 
 /**
  * Prevents duplicate mutating requests within a short time window.
@@ -17,8 +33,8 @@ const DUPLICATE_WINDOW = 5000; // 5 seconds
  * big JSON payloads), this created 20-50KB keys, causing a memory leak
  * on long-running Render instances.
  *
- * Now the key is hashed with SHA-1, capping it at 40 characters regardless
- * of payload size.
+ * Interactive cart/wishlist/address mutations are exempt so rapid qty +/- taps
+ * or heart toggles are never spuriously blocked with HTTP 429.
  */
 export const preventDuplicateCalls = (
   req: Request,
@@ -31,21 +47,26 @@ export const preventDuplicateCalls = (
     if (
       req.method === "GET" ||
       req.method === "HEAD" ||
-      req.method === "OPTIONS"
+      req.method === "OPTIONS" ||
+      isDedupExempt(req.originalUrl || req.url || "")
     ) {
       return next();
     }
+
+    const authHeader = typeof req.headers.authorization === "string"
+      ? req.headers.authorization
+      : "";
+    const authScope = authHeader
+      ? crypto.createHash("sha1").update(authHeader).digest("hex").slice(0, 12)
+      : "anon";
 
     const headers = { ...req.headers };
     delete headers.cookie;
     delete headers.authorization;
 
     // Hash the key to cap memory usage regardless of body size.
-    // A raw serialized key for a large upload could be tens of KB;
-    // the SHA-1 hash is always exactly 40 characters.
-    // Fingerprint req.body safely so distinct payloads of identical length
-    // are NOT falsely treated as duplicate requests. Since rawKey is hashed with
-    // SHA-1 below, key size is capped at 40 characters without memory issues.
+    // Scope by hashed auth token so distinct authenticated users on the same
+    // NAT/IP are never blocked by each other's requests.
     let bodyFingerprint: any = req.headers["content-length"] ?? 0;
     if (req.body && typeof req.body === "object") {
       try {
@@ -60,6 +81,7 @@ export const preventDuplicateCalls = (
     const rawKey = JSON.stringify({
       url: req.originalUrl,
       ip: req.ip,
+      authScope,
       method: req.method,
       bodyFingerprint,
       params: req.params,
@@ -87,9 +109,18 @@ export const preventDuplicateCalls = (
       timestamp: now,
     });
 
-    setTimeout(() => {
+    const cleanupTimer = setTimeout(() => {
       requestCache.delete(key);
     }, DUPLICATE_WINDOW);
+    if (typeof cleanupTimer.unref === "function") {
+      cleanupTimer.unref();
+    }
+
+    res.on("finish", () => {
+      if (res.statusCode >= 400) {
+        requestCache.delete(key);
+      }
+    });
 
     next();
   } catch (error) {

@@ -55,7 +55,13 @@ router.post(
   "/payments/create",
   authenticateMiddleware,
   authorize({
-    roles: [UserType.SUPER_ADMIN, UserType.ADMIN, UserType.BRANCH_MANAGER, UserType.SHOPKEEPER],
+    roles: [
+      UserType.SUPER_ADMIN,
+      UserType.ADMIN,
+      UserType.BRANCH_MANAGER,
+      UserType.SHOPKEEPER,
+      UserType.CUSTOMER,
+    ],
   }),
   auditMiddleware("PAYMENT"),
   paymentController.create.bind(paymentController)
@@ -107,7 +113,12 @@ router.get(
   "/payments",
   authenticateMiddleware,
   authorize({
-    roles: [UserType.SUPER_ADMIN, UserType.ADMIN, UserType.BRANCH_MANAGER],
+    roles: [
+      UserType.SUPER_ADMIN,
+      UserType.ADMIN,
+      UserType.BRANCH_MANAGER,
+      UserType.CUSTOMER,
+    ],
   }),
   paymentController.getAll.bind(paymentController)
 );
@@ -150,7 +161,13 @@ router.post(
   "/payments/razorpay/create-order",
   authenticateMiddleware,
   authorize({
-    roles: [UserType.SUPER_ADMIN, UserType.ADMIN, UserType.BRANCH_MANAGER, UserType.SHOPKEEPER],
+    roles: [
+      UserType.SUPER_ADMIN,
+      UserType.ADMIN,
+      UserType.BRANCH_MANAGER,
+      UserType.SHOPKEEPER,
+      UserType.CUSTOMER,
+    ],
   }),
   paymentController.createRazorpayOrder.bind(paymentController)
 );
@@ -200,7 +217,13 @@ router.post(
   "/payments/razorpay/verify",
   authenticateMiddleware,
   authorize({
-    roles: [UserType.SUPER_ADMIN, UserType.ADMIN, UserType.BRANCH_MANAGER, UserType.SHOPKEEPER],
+    roles: [
+      UserType.SUPER_ADMIN,
+      UserType.ADMIN,
+      UserType.BRANCH_MANAGER,
+      UserType.SHOPKEEPER,
+      UserType.CUSTOMER,
+    ],
   }),
   paymentController.verifyRazorpayPayment.bind(paymentController)
 );
@@ -228,7 +251,12 @@ router.post(
   "/payments/:id/verify",
   authenticateMiddleware,
   authorize({
-    roles: [UserType.SUPER_ADMIN, UserType.ADMIN, UserType.BRANCH_MANAGER],
+    roles: [
+      UserType.SUPER_ADMIN,
+      UserType.ADMIN,
+      UserType.BRANCH_MANAGER,
+      UserType.CUSTOMER,
+    ],
   }),
   paymentController.verifyManualPayment.bind(paymentController)
 );
@@ -256,7 +284,7 @@ router.post(
   "/payments/:id/refund",
   authenticateMiddleware,
   authorize({
-    roles: [UserType.SUPER_ADMIN, UserType.ADMIN],
+    roles: [UserType.SUPER_ADMIN, UserType.ADMIN, UserType.CUSTOMER],
   }),
   paymentController.refundPayment.bind(paymentController)
 );

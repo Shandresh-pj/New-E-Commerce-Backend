@@ -34,14 +34,14 @@ app.use(
   helmet({
     contentSecurityPolicy: {
       directives: {
-        defaultSrc:    ["'self'"],
-        scriptSrc:     ["'self'", "'unsafe-inline'", "'unsafe-eval'"], // Swagger UI needs these
-        styleSrc:      ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-        fontSrc:       ["'self'", "https://fonts.gstatic.com", "data:"],
-        imgSrc:        ["'self'", "data:", "https:"],
-        connectSrc:    ["'self'"],
-        frameSrc:      ["'none'"],
-        objectSrc:     ["'none'"],
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"], // Swagger UI needs these
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+        imgSrc: ["'self'", "data:", "https:"],
+        connectSrc: ["'self'"],
+        frameSrc: ["'none'"],
+        objectSrc: ["'none'"],
         upgradeInsecureRequests: [],
       },
     },
@@ -81,14 +81,14 @@ app.use(
   cors({
     origin: isProd
       ? (origin, callback) => {
-          // Allow server-to-server (no origin header) and whitelisted origins only
-          if (!origin || allowedOrigins.includes(origin)) {
-            callback(null, true);
-          } else {
-            // Return false (not an Error) so browser handles CORS block naturally
-            callback(null, false);
-          }
+        // Allow server-to-server (no origin header) and whitelisted origins only
+        if (!origin || allowedOrigins.includes(origin)) {
+          callback(null, true);
+        } else {
+          // Return false (not an Error) so browser handles CORS block naturally
+          callback(null, false);
         }
+      }
       : true, // Development: allow all origins
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -116,8 +116,8 @@ app.use((req: any, res: any, next: any) => {
     req.on("data", (chunk: string) => { data += chunk; });
     req.on("end", () => {
       req.rawBody = data;
-      try   { req.body = JSON.parse(data); }
-      catch { req.body = {};               }
+      try { req.body = JSON.parse(data); }
+      catch { req.body = {}; }
       next();
     });
   } else {
@@ -149,7 +149,7 @@ app.use(
     // Resolve the full path and ensure it stays inside UPLOADS_ROOT
     const requestedPath = path.resolve(path.join(UPLOADS_ROOT, req.path));
     if (!requestedPath.startsWith(UPLOADS_ROOT + path.sep) &&
-        requestedPath !== UPLOADS_ROOT) {
+      requestedPath !== UPLOADS_ROOT) {
       res.status(403).json({ success: false, message: "Forbidden" });
       return;
     }
@@ -214,7 +214,7 @@ const authLimiter = rateLimit({
 
 app.use(generalLimiter);
 app.use("/api/auth", authLimiter);
-app.use("/api/otp",  authLimiter);
+app.use("/api/otp", authLimiter);
 app.use("/api/password", authLimiter);
 
 // =============================================================================
@@ -245,10 +245,10 @@ import { redisCache } from "./middleware/redisCache";
 // =============================================================================
 // Swagger only in non-production (do not expose API docs publicly)
 if (process.env.NODE_ENV !== "production") {
-  app.use(["/pjsv", "/api-docs", "/swagger"], swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+  app.use(["/pjsv"], swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 } else {
   // In production: serve Swagger only for internal IPs or with a token
-  app.use(["/pjsv", "/api-docs", "/swagger"], (req: Request, res: Response, next: NextFunction) => {
+  app.use(["/pjsv"], (req: Request, res: Response, next: NextFunction) => {
     const swaggerToken = process.env.SWAGGER_ACCESS_TOKEN;
     const providedToken = req.query.token || req.headers["x-swagger-token"];
     // Allow if no token configured (backward compat) or token matches
@@ -317,8 +317,8 @@ app.get("/health", async (_req: Request, res: Response) => {
       timestamp: new Date().toISOString(),
       services: {
         database: dbConnected ? `CONNECTED (${dbTest})` : "DISCONNECTED",
-        redis:    redisClient.isReady ? "CONNECTED" : "UNAVAILABLE",
-        smtp:     smtpStatus === "ok" ? "VERIFIED" : smtpStatus === "failed" ? "UNAVAILABLE" : "UNCHECKED",
+        redis: redisClient.isReady ? "CONNECTED" : "UNAVAILABLE",
+        smtp: smtpStatus === "ok" ? "VERIFIED" : smtpStatus === "failed" ? "UNAVAILABLE" : "UNCHECKED",
       },
     });
   } catch (err: any) {

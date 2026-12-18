@@ -66,7 +66,7 @@ export function authorize(opts: AuthorizeOptions = {}) {
       if (!hasApprovalPermission) {
         try {
           const { PermissionService } = require("../services/permission.service");
-          hasApprovalPermission = await PermissionService.hasPermission(req.user.id, opts.menu || "", "APPROVE");
+          hasApprovalPermission = await PermissionService.hasPermission(req.user.id, opts.menu || "", "APPROVE", req.user);
         } catch (err) {
           console.error("[Authorize middleware] Approval permission check error:", err);
         }
@@ -98,7 +98,7 @@ export function authorize(opts: AuthorizeOptions = {}) {
       if (targetMenu) {
         try {
           const { PermissionService } = require("../services/permission.service");
-          hasOverride = await PermissionService.hasPermission(req.user.id, targetMenu, targetAction);
+          hasOverride = await PermissionService.hasPermission(req.user.id, targetMenu, targetAction, req.user);
         } catch (err) {
           console.error("[Authorize middleware] Permission evaluation error:", err);
         }
@@ -110,7 +110,9 @@ export function authorize(opts: AuthorizeOptions = {}) {
             const menuName = (p.menu?.name || p.menu_name || "").toLowerCase();
             const menuPath = (p.menu?.path || p.menu_path || "").toLowerCase();
             const target = (targetMenu || "").toLowerCase();
-            const isMenuMatch = menuName === target || menuPath === target || target.includes(menuName);
+            const isMenuMatch =
+              (menuName && (menuName === target || target.includes(menuName))) ||
+              (menuPath && (menuPath === target || target.includes(menuPath)));
             return isMenuMatch && (p.action === targetAction || p.canApprove === true);
           });
         }
@@ -130,7 +132,7 @@ export function authorize(opts: AuthorizeOptions = {}) {
       let hasDbPermission = false;
       try {
         const { PermissionService } = require("../services/permission.service");
-        hasDbPermission = await PermissionService.hasPermission(req.user.id, targetMenu, targetAction);
+        hasDbPermission = await PermissionService.hasPermission(req.user.id, targetMenu, targetAction, req.user);
       } catch (err) {
         console.error("[Authorize middleware] Permission evaluation error:", err);
       }
@@ -142,7 +144,9 @@ export function authorize(opts: AuthorizeOptions = {}) {
           const menuName = (p.menu?.name || p.menu_name || "").toLowerCase();
           const menuPath = (p.menu?.path || p.menu_path || "").toLowerCase();
           const target = (targetMenu || "").toLowerCase();
-          const isMenuMatch = menuName === target || menuPath === target || target.includes(menuName);
+          const isMenuMatch =
+            (menuName && (menuName === target || target.includes(menuName))) ||
+            (menuPath && (menuPath === target || target.includes(menuPath)));
           return isMenuMatch && (p.action === targetAction || p.canApprove === true);
         });
 

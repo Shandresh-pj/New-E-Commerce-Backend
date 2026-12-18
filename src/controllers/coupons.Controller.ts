@@ -104,19 +104,34 @@ export class CouponController {
     }
   }
 
+  private buildCouponReadWhere(req: any, extra: Record<string, any> = {}): Record<string, any> {
+    const userType = req.user?.userType || req.user?.user_type;
+    if (userType === "Customer" || userType === "CUSTOMER") {
+      return { ...extra };
+    }
+    return TenantService.scopeWhere(req.user, extra);
+  }
+
   // ================= GET ALL COUPONS =================
   @Get("/")
   @Middleware([authenticateMiddleware])
   @Swagger("Get Coupons", "Fetch all coupons with tenant scoping")
   public async getAll(req: any, response: Response, next: NextFunction) {
     try {
-      const { search, is_active } = req.query;
+      const { search, is_active, type } = req.query;
       const couponRepo = dataSource.getRepository(Coupon);
       const mapRepo = dataSource.getRepository(CouponProduct);
+      const userType = req.user?.userType || req.user?.user_type;
+      const isCustomer = userType === "Customer" || userType === "CUSTOMER";
 
-      const where: any = { ...TenantService.scopeWhere(req.user) };
+      const where: any = this.buildCouponReadWhere(req);
       if (is_active !== undefined && is_active !== "") {
         where.is_active = is_active === "true" || is_active === true;
+      } else if (isCustomer) {
+        where.is_active = true;
+      }
+      if (type && typeof type === "string" && type.trim() !== "") {
+        where.type = type.trim();
       }
       if (search && typeof search === "string" && search.trim() !== "") {
         where.code = Like(`%${search.trim()}%`);
@@ -161,14 +176,15 @@ export class CouponController {
   @Swagger("Validate Coupon", "Validate a coupon for use")
   public async validateCoupon(req: any, response: Response, next: NextFunction) {
     try {
-      const { code } = req.body;
+      const rawCode = req.body?.code;
+      const code = typeof rawCode === "string" ? rawCode.trim() : "";
       if (!code) {
         return response.status(400).json({ success: false, message: "Coupon code is required" });
       }
 
       const couponRepo = dataSource.getRepository(Coupon);
       const coupon = await couponRepo.findOne({
-        where: TenantService.scopeWhere(req.user, { code })
+        where: this.buildCouponReadWhere(req, { code })
       });
 
       if (!coupon) {
@@ -333,17 +349,21 @@ export class CouponController {
   @Swagger("Calculate Coupon Discount", "Calculate discount and total for given items and coupon code")
   public async calculate(req: any, response: Response, next: NextFunction) {
     try {
-      const { code, items, user_id } = req.body;
+      const { code: rawCode, items, user_id, subtotal: rawSubtotal, cart_total: rawCartTotal, product_ids } = req.body || {};
+      const code = typeof rawCode === "string" ? rawCode.trim() : "";
       if (!code) {
         return response.status(400).json({ success: false, message: "Coupon code is required" });
       }
-      if (!Array.isArray(items) || items.length === 0) {
-        return response.status(400).json({ success: false, message: "Order items are required" });
+
+      const hasItems = Array.isArray(items) && items.length > 0;
+      const numericSubtotal = Number(rawCartTotal ?? rawSubtotal);
+      if (!hasItems && (!Number.isFinite(numericSubtotal) || numericSubtotal <= 0)) {
+        return response.status(400).json({ success: false, message: "Order items or cart subtotal are required" });
       }
 
       const couponRepo = dataSource.getRepository(Coupon);
       const coupon = await couponRepo.findOne({
-        where: TenantService.scopeWhere(req.user, { code })
+        where: this.buildCouponReadWhere(req, { code })
       });
 
       if (!coupon) {
@@ -362,7 +382,7 @@ export class CouponController {
         return response.status(400).json({ success: false, message: "Coupon usage limit reached" });
       }
 
-      const userId = user_id || req.user?.userId;
+      const userId = user_id || req.user?.userId || req.user?.id || req.user?.user_id;
       if (coupon.per_user_limit && coupon.per_user_limit > 0 && userId) {
         const orderRepo = dataSource.getRepository("Order");
         const userUsage = await orderRepo.count({
@@ -378,24 +398,38 @@ export class CouponController {
       const mappings = await mapRepo.find({ where: { coupon_id: coupon.id } });
       const allowedIds = mappings.map(m => m.product_id);
 
-      // Calculate discount
+      // Calculate discount (supports both detailed items array and direct cart_total/subtotal)
       let subtotal = 0;
-      for (const item of items) {
-        subtotal += Number(item.price || 0) * Number(item.quantity || 1);
+      let eligibleSubtotal = 0;
+      let eligibleItems: any[] = [];
+
+      if (hasItems) {
+        for (const item of items) {
+          subtotal += Number(item.price || 0) * Number(item.quantity || 1);
+        }
+        eligibleItems = allowedIds.length > 0
+          ? items.filter((i: any) => allowedIds.includes(Number(i.product_id)))
+          : items;
+        eligibleSubtotal = eligibleItems.reduce(
+          (sum: number, item: any) => sum + Number(item.price || 0) * Number(item.quantity || 1),
+          0
+        );
+      } else {
+        subtotal = numericSubtotal;
+        if (allowedIds.length > 0 && Array.isArray(product_ids) && product_ids.length > 0) {
+          const matchesProduct = product_ids.some((pid: any) => allowedIds.includes(Number(pid)));
+          eligibleSubtotal = matchesProduct ? numericSubtotal : 0;
+        } else {
+          eligibleSubtotal = numericSubtotal;
+        }
       }
 
       let discount = 0;
-      const eligibleItems = allowedIds.length > 0
-        ? items.filter((i: any) => allowedIds.includes(Number(i.product_id)))
-        : items;
-
-      const eligibleSubtotal = eligibleItems.reduce((sum: number, item: any) => sum + Number(item.price || 0) * Number(item.quantity || 1), 0);
-
       if (coupon.type === "percent") {
         discount = (eligibleSubtotal * Number(coupon.value)) / 100;
       } else if (coupon.type === "flat") {
-        discount = Number(coupon.value);
-      } else if (coupon.type === "bogo") {
+        discount = eligibleSubtotal > 0 ? Math.min(eligibleSubtotal, Number(coupon.value)) : 0;
+      } else if (coupon.type === "bogo" && eligibleItems.length > 0) {
         const x = Number(coupon.buy_x ?? 1);
         const y = Number(coupon.get_y ?? 1);
         for (const item of eligibleItems) {
@@ -406,15 +440,21 @@ export class CouponController {
         discount = 0;
       }
 
-      const total = Math.max(0, subtotal - discount);
+      discount = Math.round(discount * 100) / 100;
+      const total = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
 
       return response.json({
         success: true,
         message: "Coupon discount calculated successfully",
+        discountAmount: discount,
+        discount_amount: discount,
+        final_total: total,
         data: {
           subtotal,
           discount,
+          discountAmount: discount,
           total,
+          final_total: total,
           coupon: {
             id: coupon.id,
             code: coupon.code,

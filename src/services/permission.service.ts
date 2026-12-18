@@ -1,43 +1,118 @@
 import { IsNull, In } from "typeorm";
 import { RolePermission } from "../entities/role-access";
+import { Register } from "../entities/register";
 import { User, UserRole } from "../entities/user";
-import { StatusType } from "../utils/Role-Access";
+import { StatusType, UserType } from "../utils/Role-Access";
 import dataSource from "../config/database";
 import logger from "../utils/logger";
 
+export interface PermissionTokenContext {
+  userType?: string;
+  user_type?: string;
+  roleId?: number;
+  role_id?: number;
+  email?: string;
+  isSuperAdmin?: boolean;
+  companyId?: number;
+  branchId?: number;
+}
 
 export class PermissionService {
 
-  static async hasPermission(userId: number, menu: string, action: string): Promise<boolean> {
-    try {
-      const userRepo = dataSource.getRepository(User);
-      const userRoleRepo = dataSource.getRepository(UserRole);
+  private static async resolveAccount(
+    userId: number,
+    tokenCtx?: PermissionTokenContext,
+  ): Promise<{
+    account: any;
+    isRegister: boolean;
+    userRoles: UserRole[];
+  } | null> {
+    const userRepo = dataSource.getRepository(User);
+    const registerRepo = dataSource.getRepository(Register);
+    const userRoleRepo = dataSource.getRepository(UserRole);
 
-      const user = await userRepo.findOne({ where: { id: userId } });
-      if (!user) return false;
+    const ctxType = tokenCtx?.userType || tokenCtx?.user_type;
+    const isCustomerCtx = ctxType === UserType.CUSTOMER;
 
-      // Super Admin receives unconstrained access across all menus & actions
-      if (user.isSuperAdmin) return true;
+    let user: User | null = null;
+    let regUser: Register | null = null;
 
+    if (isCustomerCtx) {
+      regUser = await registerRepo.findOne({ where: { id: userId } });
+      if (!regUser) {
+        user = await userRepo.findOne({
+          where: { id: userId, userType: UserType.CUSTOMER },
+        });
+      }
+    } else {
+      user = await userRepo.findOne({ where: { id: userId } });
+      if (!user) {
+        regUser = await registerRepo.findOne({ where: { id: userId } });
+      }
+    }
+
+    if (user) {
       let userRoles = await userRoleRepo.find({
-        where: { user_id: userId },
+        where: { user_id: user.id },
         relations: { role: true, company: true, branch: true },
       });
-
       if (!userRoles.length) {
-        const roleId = 8; // Default customer role
+        const defaultRoleId = tokenCtx?.roleId ?? tokenCtx?.role_id ?? 8;
         userRoles = [
           {
-            role: { id: roleId, name: "Customer" },
-            role_id: roleId,
+            role: {
+              id: defaultRoleId,
+              name: user.userType || "Customer",
+            },
+            role_id: defaultRoleId,
             user_id: user.id,
             company: null,
             branch: null,
           } as any,
         ];
       }
+      return { account: user, isRegister: false, userRoles };
+    }
 
-      const { permissions } = await this.resolveAccess(user, userRoles);
+    if (regUser) {
+      const roleId =
+        regUser.roleId || tokenCtx?.roleId || tokenCtx?.role_id || 8;
+      const userRoles = [
+        {
+          role: { id: roleId, name: "Customer" },
+          role_id: roleId,
+          user_id: regUser.id,
+          company: regUser.company_id ? { id: regUser.company_id } : null,
+          company_id: regUser.company_id ?? null,
+          branch: null,
+        } as any,
+      ];
+      return { account: regUser, isRegister: true, userRoles };
+    }
+
+    return null;
+  }
+
+  static async hasPermission(
+    userId: number,
+    menu: string,
+    action: string,
+    tokenCtx?: PermissionTokenContext,
+  ): Promise<boolean> {
+    try {
+      const resolved = await this.resolveAccount(userId, tokenCtx);
+      if (!resolved) return false;
+
+      const { account, isRegister, userRoles } = resolved;
+
+      // Super Admin receives unconstrained access across all menus & actions
+      if (account.isSuperAdmin) return true;
+
+      const { permissions } = await this.resolveAccess(
+        account,
+        userRoles,
+        isRegister,
+      );
 
       if (permissions.includes("FULL_ACCESS")) return true;
 
@@ -76,7 +151,11 @@ export class PermissionService {
   // Scope-aware permission/menu resolution (global < admin < branch < employee,
   // most specific wins). Mirrors the login-time resolution exactly so both call
   // sites (login token issuance and the live "my access" refresh) stay in sync.
-  static async resolveAccess(user: User, userRoles: UserRole[]): Promise<{ permissions: any[]; menus: any[] }> {
+  static async resolveAccess(
+    user: any,
+    userRoles: UserRole[],
+    isRegisterAccount: boolean = false,
+  ): Promise<{ permissions: any[]; menus: any[] }> {
 
     if (user.isSuperAdmin) {
       return { permissions: ["FULL_ACCESS"], menus: ["ALL"] };
@@ -103,8 +182,14 @@ export class PermissionService {
       }
     }
 
-    // employee-level rows aimed at this user, whatever the role
-    scopeConditions.push({ user_id: user.id });
+    // employee-level rows aimed at this user, only for internal users table
+    if (!isRegisterAccount && user?.id) {
+      scopeConditions.push({ user_id: user.id });
+    }
+
+    if (scopeConditions.length === 0) {
+      return { permissions: [], menus: [] };
+    }
 
     // Pending stays usable so rows created before the approve flow keep
     // working; Inactive/Suspended are shut off.
@@ -164,50 +249,55 @@ export class PermissionService {
   // Fresh roles/permissions/menus for a user, straight from the DB — used by
   // GET /auth/me/permissions and whenever role-access rows change, so a
   // client can refresh its access without needing a new login token.
-  static async getUserAccess(userId: number) {
+  static async getUserAccess(userId: number, tokenCtx?: PermissionTokenContext) {
     logger.debug("[PermissionService] getUserAccess called for userId:", userId);
-    const userRepo = dataSource.getRepository(User);
-    const userRoleRepo = dataSource.getRepository(UserRole);
+    const resolved = await this.resolveAccount(userId, tokenCtx);
 
-    logger.debug("[PermissionService] Querying user details...");
-    const user = await userRepo.findOne({ where: { id: userId } });
-
-    if (!user) {
+    if (!resolved) {
       logger.error("[PermissionService] Error: User not found for id", userId);
       throw new Error("User not found");
     }
-    logger.debug("[PermissionService] User found:", user.email, "isSuperAdmin:", user.isSuperAdmin);
 
-    logger.debug("[PermissionService] Querying user roles with relations...");
-    const userRoles = await userRoleRepo.find({
-      where: { user_id: userId },
-      relations: { role: true, company: true, branch: true },
-    });
-    logger.debug("[PermissionService] User roles fetched. Count:", userRoles.length);
+    const { account, isRegister, userRoles } = resolved;
+    logger.debug(
+      "[PermissionService] Account found:",
+      account.email,
+      "isRegister:",
+      isRegister,
+      "isSuperAdmin:",
+      account.isSuperAdmin,
+    );
 
     logger.debug("[PermissionService] Resolving scope-aware access...");
-    const { permissions, menus } = await this.resolveAccess(user, userRoles);
+    const { permissions, menus } = await this.resolveAccess(
+      account,
+      userRoles,
+      isRegister,
+    );
     logger.debug("[PermissionService] Access resolved. Permissions:", permissions.length, "Menus:", menus.length);
 
     const roles = userRoles.map(r => ({
-      roleId: r.role.id,
-      role: r.role.name,
-      company: r.company,
-      branch: r.branch,
+      roleId: r.role?.id ?? r.role_id,
+      role: r.role?.name ?? "Customer",
+      company: r.company ?? null,
+      branch: r.branch ?? null,
     }));
 
-    const { password, refreshToken, verificationToken, ...safeUser } = user as any;
+    const { password, refreshToken, verificationToken, ...safeUser } = account as any;
+    const resolvedType = isRegister
+      ? UserType.CUSTOMER
+      : account.userType || UserType.CUSTOMER;
 
     return {
       user: {
         ...safeUser,
-        isSuperAdmin: Boolean(user.isSuperAdmin),
-        userType: user.userType,
-        user_type: user.userType,
+        isSuperAdmin: Boolean(account.isSuperAdmin),
+        userType: resolvedType,
+        user_type: resolvedType,
       },
-      isSuperAdmin: Boolean(user.isSuperAdmin),
-      userType: user.userType,
-      user_type: user.userType,
+      isSuperAdmin: Boolean(account.isSuperAdmin),
+      userType: resolvedType,
+      user_type: resolvedType,
       roles,
       permissions,
       menus

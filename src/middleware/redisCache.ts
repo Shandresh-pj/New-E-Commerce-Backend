@@ -26,6 +26,14 @@ function getMemoryCache(key: string): string | null {
 export function invalidateApiCache(pattern?: string) {
   if (!pattern) {
     memoryCache.clear();
+    if (redisClient?.isReady) {
+      redisClient
+        .keys("cache:*")
+        .then((keys: string[]) => {
+          if (keys.length > 0) return redisClient.del(keys);
+        })
+        .catch(() => {});
+    }
     return;
   }
   for (const k of memoryCache.keys()) {
@@ -33,6 +41,44 @@ export function invalidateApiCache(pattern?: string) {
       memoryCache.delete(k);
     }
   }
+  if (redisClient?.isReady) {
+    redisClient
+      .keys(`cache:*${pattern}*`)
+      .then((keys: string[]) => {
+        if (keys.length > 0) return redisClient.del(keys);
+      })
+      .catch(() => {});
+  }
+}
+
+const UNCACHEABLE_ROUTE_PREFIXES = [
+  "/api/wishlist",
+  "/api/cart",
+  "/api/address",
+  "/api/profile",
+  "/api/payments",
+  "/api/orders",
+  "/api/password",
+  "/api/auth",
+  "/api/otp",
+  "/api/checkout",
+  "/wishlist",
+  "/cart",
+  "/address",
+  "/profile",
+  "/payments",
+  "/orders",
+  "/password",
+  "/auth",
+  "/otp",
+  "/checkout",
+];
+
+function isPrivateOrVolatileRoute(url: string): boolean {
+  const pathOnly = (url || "").split("?")[0].toLowerCase();
+  return UNCACHEABLE_ROUTE_PREFIXES.some(
+    (prefix) => pathOnly === prefix || pathOnly.startsWith(`${prefix}/`)
+  );
 }
 
 /**
@@ -42,23 +88,28 @@ export function invalidateApiCache(pattern?: string) {
  * SECURITY NOTES:
  * - Cache keys are scoped to userId from JWT (server-set), NOT client-provided params.
  *   This prevents cache poisoning where user A sees user B's cached data.
- * - The nocache/bypassCache query param bypass has been REMOVED. Allowing client-controlled
- *   cache bypass enables cache-busting DoS (forces fresh DB queries on every request).
- *   Cache invalidation happens automatically on mutations (POST/PUT/PATCH/DELETE).
- * - URL is included in key but companyId/branchId from JWT is also scoped to prevent
- *   cross-tenant cache reads.
+ * - Private/user-specific routes (cart, wishlist, address, profile, payments, orders, auth)
+ *   bypass response caching and send Cache-Control: no-store so stale or cross-token data
+ *   cannot be served after mutations.
  */
 export const redisCache = (ttl: number = 30) => {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const rawUrl = req.originalUrl || req.url || "";
+
     // Invalidate cache on mutations
     if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
-      const resourcePath = req.baseUrl || req.originalUrl || req.url;
-      const cleanPath = resourcePath.replace(/\/api\//, "").split("?")[0].split("/")[0];
+      const cleanPath = rawUrl.replace(/^\/api\//, "").split("?")[0].split("/")[0];
       invalidateApiCache(cleanPath);
       return next();
     }
 
     if (req.method !== "GET") {
+      return next();
+    }
+
+    if (isPrivateOrVolatileRoute(rawUrl)) {
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+      res.setHeader("X-Cache", "BYPASS");
       return next();
     }
 
