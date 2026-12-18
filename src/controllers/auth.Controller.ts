@@ -1,4 +1,4 @@
-﻿import {
+import {
   Request,
   Response,
   NextFunction,
@@ -296,6 +296,12 @@ company_id
 await queryRunner
 .commitTransaction();
 
+EmailService.sendWelcomeEmail(
+  savedUser.email,
+  savedUser.name || "Valued Member"
+).catch((mailErr: any) => {
+  console.warn("[Auth Register] Welcome email skipped:", mailErr?.message || mailErr);
+});
 
 // remove password from response
 
@@ -521,6 +527,25 @@ const refreshToken = generateRefreshToken({ userId: user.id }, "7d");
 const hashedRefreshToken = await bcrypt.hash(refreshToken, 12);
 user.refreshToken = hashedRefreshToken;
 await userRepo.save(user);
+
+if (user.email) {
+  const loginIp =
+    (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() ||
+    req.ip ||
+    "Unknown";
+  const countryHint =
+    (req.headers["cf-ipcountry"] as string) ||
+    (req.headers["x-vercel-ip-country"] as string) ||
+    "Authenticated Web Session";
+  EmailService.sendLoginAlert(
+    user.email,
+    user.name || "User",
+    loginIp,
+    countryHint
+  ).catch((mailErr: any) => {
+    console.warn("[Auth Login] Login alert email skipped:", mailErr?.message || mailErr);
+  });
+}
 
 
 // =====================================

@@ -190,6 +190,15 @@ export class CustomerController {
       id: otpRecord.id
     });
 
+    if (user.email) {
+      EmailService.sendWelcomeEmail(
+        user.email,
+        user.name || "Valued Customer"
+      ).catch((mailErr: any) => {
+        console.warn("[Customer Register] Welcome email skipped:", mailErr?.message || mailErr);
+      });
+    }
+
     return res.json({
       success: true,
       message:

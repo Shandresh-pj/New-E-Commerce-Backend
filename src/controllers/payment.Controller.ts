@@ -28,6 +28,7 @@ import { Order } from "../entities/order";
 import { Company } from "../entities/company";
 import { PaymentContext } from "../core/payment/PaymentContext";
 import { razorpayRateLimit } from "../middleware/razorpayRateLimit";
+import { EmailService, getFrontendUrl } from "../utils/sendEmailOtp";
 import crypto from "crypto";
 
 // ─── Helper: timing-safe HMAC signature comparison ───────────────────────────
@@ -295,7 +296,7 @@ export class PaymentController {
       const paymentRepo = dataSource.getRepository(Payment);
 
       // ── 2. Load order from DB (amount cannot be tampered by client) ──────
-      const order = await orderRepo.findOne({ where: { id: Number(order_id) } });
+      const order = await orderRepo.findOne({ where: { id: Number(order_id) }, relations: { user: true } });
       if (!order) {
         return res.status(404).json({ success: false, message: "Order not found" });
       }
@@ -350,6 +351,16 @@ export class PaymentController {
           "Signature mismatch",
           ip
         );
+        if (order.user?.email) {
+          const fmtAmt = Number(order.total || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          EmailService.sendPaymentFailed(
+            order.user.email,
+            fmtAmt,
+            razorpay_payment_id,
+            order.user.name || "Customer",
+            `${getFrontendUrl()}/orders/${encodeURIComponent(String(order.id))}`
+          ).catch(() => {});
+        }
         return res.status(400).json({
           success: false,
           message: "Payment signature verification failed. This payment may be fraudulent.",
@@ -391,6 +402,17 @@ export class PaymentController {
         null,
         ip
       );
+
+      if (order.user?.email) {
+        const fmtAmt = Number(order.total || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        EmailService.sendPaymentSuccess(
+          order.user.email,
+          fmtAmt,
+          razorpay_payment_id,
+          order.user.name || "Customer",
+          `${getFrontendUrl()}/orders/${encodeURIComponent(String(order.id))}`
+        ).catch((e) => console.warn("[PaymentController] Payment receipt email skipped:", e?.message || e));
+      }
 
       return res.json({
         success: true,
@@ -445,11 +467,22 @@ export class PaymentController {
       await paymentRepo.save(payment);
 
       if (payment.order_id) {
-        const order = await orderRepo.findOne({ where: { id: payment.order_id } });
+        const order = await orderRepo.findOne({ where: { id: payment.order_id }, relations: { user: true } });
         if (order) {
           order.payment_status = PaymentStatus.SUCCESS;
           order.status = "CONFIRMED";
           await orderRepo.save(order);
+
+          if (order.user?.email) {
+            const fmtAmt = Number(payment.amount || order.total || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            EmailService.sendPaymentSuccess(
+              order.user.email,
+              fmtAmt,
+              payment.transaction_id || `PAY-${payment.id}`,
+              order.user.name || "Customer",
+              `${getFrontendUrl()}/orders/${encodeURIComponent(String(order.id))}`
+            ).catch((e) => console.warn("[PaymentController] Manual payment email skipped:", e?.message || e));
+          }
         }
       }
 

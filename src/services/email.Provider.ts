@@ -30,7 +30,7 @@ function getClient(): Resend | null {
  * Defaults to verified onboarding address if unconfigured.
  */
 function getFromAddress(): string {
-  return process.env.EMAIL_FROM || "SVK E-Com <onboarding@resend.dev>";
+  return process.env.EMAIL_FROM || "SVK MART <onboarding@resend.dev>";
 }
 
 /**
@@ -38,24 +38,87 @@ function getFromAddress(): string {
  * Multi-part MIME (HTML + Text) is required by SPF/DKIM/spam algorithms
  * to prevent emails from being marked as spam by Gmail/Outlook.
  */
-function htmlToPlainText(html: string): string {
+export function htmlToPlainText(html: string): string {
   return html
     .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "")
     .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<div[^>]*class=["'][^"']*em-preheader[^"']*["'][^>]*>[\s\S]*?<\/div>/gi, "")
     .replace(/<br\s*[\/]?>/gi, "\n")
     .replace(/<\/p>/gi, "\n\n")
     .replace(/<\/h[1-6]>/gi, "\n\n")
     .replace(/<li[^>]*>/gi, "• ")
     .replace(/<\/li>/gi, "\n")
-    .replace(/<a[^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gi, "$2 ($1)")
+    .replace(/<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_m, href, text) => {
+      const cleanText = String(text).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+      return cleanText ? `${cleanText} (${href})` : href;
+    })
     .replace(/<[^>]+>/g, "")
     .replace(/&nbsp;/g, " ")
+    .replace(/&bull;/g, "•")
+    .replace(/&copy;/g, "©")
+    .replace(/&rarr;/g, "->")
+    .replace(/&mdash;/g, "—")
+    .replace(/&ndash;/g, "–")
+    .replace(/&zwnj;|&#847;|&#8203;/g, "")
+    .replace(/&#(\d+);/g, (_m, code) => {
+      const cp = Number(code);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    })
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/\n\s+\n/g, "\n\n")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n[ \t]+/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+export interface InlineCidAttachment {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+  contentId: string;
+}
+
+/**
+ * Converts data-URI <img> tags marked with `data-cid="..."` into `cid:`
+ * inline Resend attachments so Gmail/Outlook render embedded PNG icons cleanly
+ * without blocking external hosts or stripping `data:` URIs.
+ */
+export function extractInlineCidImages(html: string): {
+  html: string;
+  inlineAttachments: InlineCidAttachment[];
+} {
+  const seen = new Map<string, InlineCidAttachment>();
+  const rewrittenHtml = html.replace(/<img\b[^>]*>/gi, (imgTag) => {
+    const cidMatch = imgTag.match(/\bdata-cid="([^"]+)"/i);
+    const srcMatch = imgTag.match(/\bsrc="data:image\/([a-zA-Z0-9+.-]+);base64,([^"]+)"/i);
+    if (!cidMatch || !srcMatch) return imgTag;
+
+    const cid = cidMatch[1].trim();
+    const rawSubtype = srcMatch[1].toLowerCase();
+    const ext = rawSubtype === "jpeg" ? "jpg" : rawSubtype.replace(/\+xml$/, "");
+    const b64 = srcMatch[2];
+
+    if (!seen.has(cid)) {
+      seen.set(cid, {
+        filename: `${cid}.${ext}`,
+        content: Buffer.from(b64, "base64"),
+        contentType: `image/${rawSubtype}`,
+        contentId: cid,
+      });
+    }
+
+    return imgTag
+      .replace(/\bdata-cid="[^"]+"\s*/i, "")
+      .replace(/\bsrc="data:image\/[^"]+"/i, `src="cid:${cid}"`);
+  });
+
+  return {
+    html: rewrittenHtml,
+    inlineAttachments: Array.from(seen.values()),
+  };
 }
 
 export class EmailProvider {
@@ -135,18 +198,29 @@ export class EmailProvider {
       console.log(`   To:      ${recipients.join(", ")}`);
       console.log(`   Subject: ${mailOptions.subject}`);
 
-      const pwdMatch = mailOptions.html.match(/password[:\s<>bstrong/]+([a-zA-Z0-9@#\$\^&\*_-]{6,30})/i) || mailOptions.html.match(/>([a-zA-Z0-9@#\$\^&\*_-]{8,16})<\//);
-      const otpMatch = mailOptions.html.match(/([0-9]{4,6})/);
+      const pwdMatch =
+        mailOptions.html.match(/class="[^"]*em-pwd-val[^"]*"[^>]*>\s*([^<\s][^<]*?)\s*</i) ||
+        mailOptions.html.match(/password[:\s<>bstrong/]+([a-zA-Z0-9@#\$\^&\*_-]{6,30})/i) ||
+        mailOptions.html.match(/>([a-zA-Z0-9@#\$\^&\*_-]{8,16})<\//);
+      const otpMatch =
+        mailOptions.html.match(/class="[^"]*em-otp-val[^"]*"[^>]*>\s*([0-9]{4,8})\s*</i) ||
+        mailOptions.html.replace(/&#[0-9]+;/g, "").match(/>([0-9]{4,6})</);
       const urlMatch = mailOptions.html.match(/href="([^"]+)"/i);
 
       if (pwdMatch) console.log(`   🔑 Password Preview: ${pwdMatch[1]}`);
-      if (otpMatch && mailOptions.subject.toLowerCase().includes("otp")) console.log(`   🔢 OTP Code: ${otpMatch[1]}`);
+      if (otpMatch && /otp|verification code/i.test(mailOptions.subject)) console.log(`   🔢 OTP Code: ${otpMatch[1]}`);
       if (urlMatch) console.log(`   🔗 Action URL:       ${urlMatch[1]}`);
       console.log(`   Status:  To send real emails via Resend in dev mode, keep SEND_EMAIL_LOCAL=true in .env\n`);
       return;
     }
 
     const plainTextBody = mailOptions.text || htmlToPlainText(mailOptions.html);
+    const { html: cidHtml, inlineAttachments } = extractInlineCidImages(mailOptions.html);
+    const explicitAttachments = (mailOptions.attachments || []).map((a) => ({
+      filename: a.filename,
+      content: a.content || (a.path ? fs.readFileSync(a.path) : Buffer.from("")),
+    }));
+    const mergedAttachments = [...explicitAttachments, ...inlineAttachments];
 
     for (let attempt = 1; attempt <= this.MAX_RETRIES; attempt++) {
       try {
@@ -154,7 +228,7 @@ export class EmailProvider {
           from: sender,
           to: recipients,
           subject: mailOptions.subject,
-          html: mailOptions.html,
+          html: cidHtml,
           text: plainTextBody,
           replyTo: process.env.REPLY_TO_EMAIL || "support@svkdthworld.shop",
           headers: {
@@ -162,10 +236,7 @@ export class EmailProvider {
             "X-Auto-Response-Suppress": "OOF, AutoReply, All",
             "X-Entity-Ref-ID": `svk-msg-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
           },
-          attachments: mailOptions.attachments?.map((a) => ({
-            filename: a.filename,
-            content: a.content || (a.path ? fs.readFileSync(a.path) : Buffer.from("")),
-          })),
+          attachments: mergedAttachments.length > 0 ? mergedAttachments : undefined,
         });
 
         if (error) {

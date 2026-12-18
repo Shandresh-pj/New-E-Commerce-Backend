@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <radialGradient id="floorShadow_welcomeEmail" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.48"/>
+      <stop offset="55%" stop-color="#000000" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pedestalGrad_welcomeEmail" x1="14%" y1="8%" x2="86%" y2="94%">
+      <stop offset="0%" stop-color="#2A334D"/>
+      <stop offset="52%" stop-color="#151B2B"/>
+      <stop offset="100%" stop-color="#0A0D16"/>
+    </linearGradient>
+    <linearGradient id="glossTop_welcomeEmail" x1="20%" y1="0%" x2="65%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rimHighlight_welcomeEmail" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#F7D774" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.32"/>
+    </linearGradient>
+    <linearGradient id="goldMetal_welcomeEmail" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#FFF7D6"/>
+      <stop offset="45%" stop-color="#E7BF55"/>
+      <stop offset="100%" stop-color="#9A6B13"/>
+    </linearGradient>
+    <linearGradient id="ivoryGlass_welcomeEmail" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <clipPath id="stageClip_welcomeEmail">
+      <rect x="16" y="14" width="96" height="94" rx="26" ry="26"/>
+    </clipPath>
+  </defs>
+
+  <!-- Soft 3D ground shadow -->
+  <ellipse cx="64" cy="115" rx="44" ry="8.5" fill="url(#floorShadow_welcomeEmail)"/>
+
+  <!-- Back / Bottom 3D Extruded Depth Block -->
+  <rect x="16" y="21" width="96" height="94" rx="26" ry="26" fill="#05070E"/>
+
+  <!-- Main 3D Top Face -->
+  <rect x="16" y="14" width="96" height="94" rx="26" ry="26" fill="url(#pedestalGrad_welcomeEmail)"/>
+
+  <!-- Inner Upper Specular Gloss Overlay -->
+  <g clip-path="url(#stageClip_welcomeEmail)">
+    <path d="M10,12 C40,6 92,8 118,22 L118,52 C88,36 42,38 10,58 Z" fill="url(#glossTop_welcomeEmail)"/>
+    <ellipse cx="38" cy="24" rx="24" ry="10" fill="#FFFFFF" opacity="0.22" transform="rotate(-14 38 24)"/>
+  </g>
+
+  <!-- Chamfered Bevel Rim -->
+  <rect x="17" y="15" width="94" height="92" rx="25" ry="25" fill="none" stroke="url(#rimHighlight_welcomeEmail)" stroke-width="2"/>
+
+  <!-- Foreground 3D Object Content -->
+  
+    <!-- 3D Crown / Luxury Star Seal -->
+    <g transform="translate(2,4)" opacity="0.38">
+      <path d="M34,82 L30,48 L49,60 L64,36 L79,60 L98,48 L94,82 Z" fill="#000"/>
+    </g>
+    <path d="M34,81 L30,47 L49,59 L64,35 L79,59 L98,47 L94,81 Z" fill="url(#goldMetal_welcomeEmail)" stroke="#FFF9E0" stroke-width="1.8" stroke-linejoin="round"/>
+    <rect x="33" y="81" width="62" height="8" rx="4" fill="#B4831D" stroke="#FFF4C2" stroke-width="1.2"/>
+    <circle cx="64" cy="33" r="5" fill="#FFF7D6"/>
+    <circle cx="30" cy="45" r="4" fill="#FFF7D6"/>
+    <circle cx="98" cy="45" r="4" fill="#FFF7D6"/>
+    <path d="M64,53 L67.5,62 L76,65.5 L67.5,69 L64,77.5 L60.5,69 L52,65.5 L60.5,62 Z" fill="#FFFCEB"/>
+  
+</svg>

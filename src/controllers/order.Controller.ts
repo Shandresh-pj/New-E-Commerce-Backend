@@ -37,6 +37,12 @@ import { ProductStatus } from "../dto/products.dto";
 
 import { generateQR } from "../utils/qr";
 import { sendInvoiceEmail } from "../utils/email-invoice";
+import {
+  EmailService,
+  getFrontendUrl,
+  getPublicInvoicePdfUrl,
+  verifyEmailLinkToken,
+} from "../utils/sendEmailOtp";
 import { io } from "../socket/socket";
 import { generateInvoicePDF} from "../utils/invoice";
 // import { sendInvoiceEmail } from "../services/email.Service";
@@ -392,34 +398,82 @@ export class OrderController {
       // PDF & Email side effects wrapped safely post-commit
       try {
         if (fullOrder) {
-          const filePath = await generateInvoicePDF(fullOrder, company);
-
-          // Retrieve customer details exclusively (Do NOT send customer invoice to company/admin email)
+          // Retrieve customer details exclusively BEFORE generating PDF so PDF and email match 1:1
           let customerEmail = fullOrder.user?.email || req.body.customer_email || req.body.email;
-          let customerName = fullOrder.user?.name || req.body.customer_name || 'Valued Customer';
+          let customerName = fullOrder.user?.name || req.body.customer_name || "";
+          let customerPhone = (fullOrder.user as any)?.mobilenumber || (fullOrder.user as any)?.phone || req.body.customer_phone || req.body.phone || "N/A";
 
-          if (!customerEmail && fullOrder.user_id) {
+          if ((!customerEmail || !customerName) && fullOrder.user_id) {
             const customerObj = await userRepo.findOne({
               where: { id: fullOrder.user_id },
-              select: { email: true, name: true }
+              select: { email: true, name: true, mobilenumber: true }
             });
-            if (customerObj?.email) {
-              customerEmail = customerObj.email;
-              customerName = customerObj.name || customerName;
+            if (customerObj) {
+              customerEmail = customerEmail || customerObj.email;
+              customerName = customerName || customerObj.name || "";
+              customerPhone = customerPhone !== "N/A" ? customerPhone : (customerObj.mobilenumber || "N/A");
             }
           }
 
+          const resolvedCustomerName = customerName.trim() || (customerEmail ? customerEmail.split("@")[0] : "Valued Customer");
+          const orderForPdf: any = {
+            ...fullOrder,
+            user: {
+              ...(fullOrder.user || {}),
+              name: resolvedCustomerName,
+              email: customerEmail || fullOrder.user?.email || "N/A",
+              mobilenumber: customerPhone,
+            },
+          };
+
+          const filePath = await generateInvoicePDF(orderForPdf, company, { currency: "Rs.", taxRate: 0 });
+
           if (customerEmail) {
-            const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:4200';
-            const invoiceDownloadUrl = `${frontendUrl}/orders/invoice-pdf/${fullOrder.id}`;
+            const invoiceDownloadUrl = getPublicInvoicePdfUrl(fullOrder.id, safeInvoiceNo);
+            const orderItems = Array.isArray(fullOrder.items) ? fullOrder.items : [];
+            const firstItem = orderItems[0];
+            const firstItemName = firstItem?.product?.name
+              ? (orderItems.length > 1 ? `${firstItem.product.name} (+${orderItems.length - 1} more)` : firstItem.product.name)
+              : `Order #${safeInvoiceNo}`;
+            const totalQty = orderItems.reduce((sum, it) => sum + Number(it.quantity || 0), 0) || 1;
+            const createdDate = fullOrder.created_at ? new Date(fullOrder.created_at) : new Date();
+            const dueDate = new Date(createdDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+            const deliveryEst = new Date(createdDate.getTime() + 5 * 24 * 60 * 60 * 1000);
+            const fmtDate = (d: Date) => d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+            const rawTotalNum = Number(fullOrder.total || total || 0);
+            const formattedOrderTotal = rawTotalNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
             await sendInvoiceEmail(
               customerEmail,
               filePath,
               safeInvoiceNo,
-              customerName,
-              fullOrder.total || total,
-              invoiceDownloadUrl
+              resolvedCustomerName,
+              rawTotalNum,
+              invoiceDownloadUrl,
+              {
+                orderId: fullOrder.id,
+                invoiceDate: fmtDate(createdDate),
+                dueDate: fmtDate(dueDate),
+                itemName: firstItemName,
+                itemQty: totalQty,
+                itemAmount: fullOrder.subtotal || rawTotalNum,
+                subtotal: fullOrder.subtotal || rawTotalNum,
+                taxRate: 0,
+                taxAmount: 0,
+              }
             );
+
+            EmailService.sendOrderConfirmation(
+              customerEmail,
+              resolvedCustomerName,
+              String(safeInvoiceNo || fullOrder.id),
+              totalQty,
+              formattedOrderTotal,
+              fmtDate(deliveryEst),
+              `${getFrontendUrl()}/orders/${encodeURIComponent(String(fullOrder.id))}`
+            ).catch((mailErr) => {
+              console.error("[Order Email] Order confirmation failed non-critically:", mailErr?.message || mailErr);
+            });
           } else {
             console.log(`[Order Email] No customer email provided for order #${order.id}. Invoice email skipped.`);
           }
@@ -664,6 +718,68 @@ export class OrderController {
   }
 
   // ==========================================
+  // PUBLIC SIGNED PDF INVOICE DOWNLOAD (EMAIL LINK)
+  // ==========================================
+  public async getPublicInvoicePdf(req: Request, res: Response) {
+    try {
+      const orderId = Number(req.params.id);
+      const token = String(req.query.token || "").trim();
+      const queryInvoiceNo = req.query.invoiceNo ? String(req.query.invoiceNo).trim() : "";
+
+      if (!orderId || isNaN(orderId) || !token) {
+        return res.status(400).json({ success: false, message: "Invalid or missing invoice download token" });
+      }
+
+      const order = await dataSource.getRepository(Order).findOne({
+        where: { id: orderId },
+        relations: {
+          user: true,
+          items: { product: true },
+        },
+      });
+
+      if (!order) {
+        return res.status(404).json({ success: false, message: `Order #${orderId} not found` });
+      }
+
+      const safeInvoiceName = (order.invoice_no || `INV-${order.id}`).replace(/[/\\?%*:|"<>]/g, "-");
+      const validToken =
+        verifyEmailLinkToken(`invoice:${order.id}:${safeInvoiceName}`, token) ||
+        (order.invoice_no ? verifyEmailLinkToken(`invoice:${order.id}:${order.invoice_no}`, token) : false) ||
+        (queryInvoiceNo ? verifyEmailLinkToken(`invoice:${order.id}:${queryInvoiceNo}`, token) : false);
+
+      if (!validToken) {
+        return res.status(403).json({ success: false, message: "Invalid or expired invoice download link" });
+      }
+
+      let company: any = null;
+      if (order.company_id) {
+        try {
+          company = await dataSource.getRepository(Register).findOne({ where: { id: order.company_id } });
+        } catch (cErr) {
+          console.warn("[getPublicInvoicePdf] Company lookup skipped:", cErr);
+        }
+      }
+
+      const filePath = await generateInvoicePDF(order, company, {});
+      if (!fs.existsSync(filePath)) {
+        return res.status(500).json({ success: false, message: "Generated PDF file could not be accessed." });
+      }
+
+      const stat = fs.statSync(filePath);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Length", stat.size);
+      res.setHeader("Content-Disposition", `attachment; filename="${safeInvoiceName}.pdf"`);
+
+      fs.createReadStream(filePath).pipe(res);
+    } catch (error: any) {
+      console.error("[getPublicInvoicePdf Error]:", error);
+      return res.status(500).json({ success: false, message: error?.message || "Failed to stream PDF" });
+    }
+  }
+
+  // ==========================================
   // UPDATE ORDER STATUS (WITH REAL-TIME BROADCAST)
   // ==========================================
   public async updateStatus(req: any, res: Response) {
@@ -707,6 +823,30 @@ export class OrderController {
         }
       } catch (wsErr) {
         console.warn("[updateStatus] WebSocket emit skipped:", wsErr);
+      }
+
+      // Send customer shipping update email when status transitions to fulfillment milestones
+      const shippingMilestones = ["PROCESSING", "SHIPPED", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED"];
+      if (targetStatus && shippingMilestones.includes(targetStatus) && order.user?.email) {
+        const deliveryEst = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toLocaleDateString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        });
+        const trackingNumber = String(req.body.tracking_number || `TRK-${order.id}`);
+        const carrierName = String(req.body.carrier_name || "SVK Express Logistics");
+        EmailService.sendShippingUpdate(
+          order.user.email,
+          order.user.name || "Valued Customer",
+          String(order.invoice_no || order.id),
+          targetStatus.replace(/_/g, " "),
+          trackingNumber,
+          carrierName,
+          deliveryEst,
+          `${getFrontendUrl()}/orders/${encodeURIComponent(String(order.id))}`
+        ).catch((mailErr) => {
+          console.warn("[updateStatus] Shipping email failed non-critically:", mailErr?.message || mailErr);
+        });
       }
 
       return res.json({

@@ -276,6 +276,19 @@ router.get(
 
 /**
  * @swagger
+ * /orders/public/invoice-pdf/{id}:
+ *   get:
+ *     summary: Download Signed Public Invoice PDF (Email Link)
+ *     description: Streams the invoice PDF using a signed HMAC email verification token.
+ *     tags: [Orders]
+ */
+router.get(
+  "/orders/public/invoice-pdf/:id",
+  orderController.getPublicInvoicePdf.bind(orderController)
+);
+
+/**
+ * @swagger
  * /orders/invoice/{id}:
  *   get:
  *     summary: Download Order Invoice PDF

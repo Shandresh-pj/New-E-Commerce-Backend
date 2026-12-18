@@ -5,208 +5,302 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="x-apple-disable-message-reformatting">
+  <meta name="format-detection" content="telephone=no,address=no,email=no,date=no,url=no">
   <meta name="color-scheme" content="light dark">
   <meta name="supported-color-schemes" content="light dark">
-  <title>Welcome to SVK E-Commerce Enterprise</title>
+  <title>Workspace Credentials Ready — SVK MART</title>
   <!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
   <style>
     :root { color-scheme: light dark; }
-    body,table,td,a{-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}
-    table,td{mso-table-lspace:0pt;mso-table-rspace:0pt}
-    img{-ms-interpolation-mode:bicubic;border:0;height:auto;outline:none;text-decoration:none}
-    table{border-collapse:collapse!important}
-    a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important}
+    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+    img { -ms-interpolation-mode: bicubic; border: 0; height: auto; outline: none; text-decoration: none; }
+    table { border-collapse: collapse !important; }
+    a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; }
 
-    /* ─── Light mode (default) ─── */
-    body{margin:0;padding:0;width:100%;background-color:#F1F5F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif}
-    .em-bg{background-color:#F1F5F9}
-    .em-card{background-color:#FFFFFF;border:1px solid #E2E8F0}
-    .em-hero{background:linear-gradient(135deg,#6366F1 0%,#8B5CF6 60%,#EC4899 100%)}
-    .em-body-text{color:#475569}
-    .em-h1{color:#0F172A}
-    .em-label{color:#64748B}
-    .em-value{color:#1E293B;font-weight:700}
-    .em-divider{background:linear-gradient(90deg,transparent 0%,#CBD5E1 50%,transparent 100%)}
-    .em-footer-link{color:#6366F1}
-    .em-footer-text{color:#94A3B8}
-    .em-footer-copy{color:#CBD5E1}
-    .em-note-bg{background:#FEF9C3;border:1px solid #FDE68A}
-    .em-note-text{color:#92400E}
-    .em-info-bg{background:#EFF6FF;border:1px solid #BFDBFE}
-    .em-info-text{color:#1D4ED8}
-    .em-warn-bg{background:#FEF3C7;border:1px solid #FCD34D}
-    .em-warn-text{color:#B45309}
-    .em-err-bg{background:#FEF2F2;border:1px solid #FECACA}
-    .em-err-text{color:#B91C1C}
-    .em-success-bg{background:#F0FDF4;border:1px solid #BBF7D0}
-    .em-success-text{color:#15803D}
-    .em-row-bg{background:#F8FAFC}
-    .em-sep{background:#E2E8F0}
-    .em-btn-text{color:#FFFFFF!important}
+    body { margin: 0; padding: 0; width: 100% !important; background-color: #F3EFE6; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+    .em-bg { background-color: #F3EFE6; }
+    .em-card { background-color: #FFFFFF; border: 1px solid #E5DEC9; box-shadow: 0 26px 64px rgba(11, 14, 23, 0.09); }
+    .em-topbar { background-color: #0B0E17; }
+    .em-hero { background-color: #0C101B; background-image: linear-gradient(145deg,#0B0E17 0%,#161D30 58%,#211A11 100%); background-size: 160% 160%; }
+    .em-accent-bar { background-color: #D4AF37; background-image: linear-gradient(90deg,#8A6314 0%,#E5C158 35%,#FFF2C2 50%,#E5C158 65%,#8A6314 100%); background-size: 200% 200%; }
+    .em-h2 { color: #0F172A; }
+    .em-body { color: #44403C; }
+    .em-muted { color: #78716C; }
+    .em-strong { color: #0F172A; }
+    .em-surface { background-color: #FAF8F3; border: 1px solid #E6DEC8; }
+    .em-vault { background-color: #FAF7F0; border: 1px solid #DFD6C0; }
+    .em-vault-accent { background-color: #C9A227; }
+    .em-vault-code { color: #0F172A; }
+    .em-kv-val { color: #0F172A; }
+    .em-callout-gold { background-color: #FAF7EF; border: 1px solid #E5DEC9; border-left: 4px solid #C9A227; }
+    .em-callout-txt-gold { color: #5C4716; }
+    .em-callout-info { background-color: #F2F7FF; border: 1px solid #C7DBFA; border-left: 4px solid #2563EB; }
+    .em-callout-txt-info { color: #1E3A8A; }
+    .em-callout-warn { background-color: #FFFBF0; border: 1px solid #FDE68A; border-left: 4px solid #D97706; }
+    .em-callout-txt-warn { color: #92400E; }
+    .em-callout-danger { background-color: #FFF4F6; border: 1px solid #FECDD3; border-left: 4px solid #E11D48; }
+    .em-callout-txt-danger { color: #9F1239; }
+    .em-callout-success { background-color: #F1FBF6; border: 1px solid #BBEAD8; border-left: 4px solid #059669; }
+    .em-callout-txt-success { color: #065F46; }
+    .em-sep { border-top: 1px solid #EAE5D8; }
+    .em-kv-cell { border-bottom-color: #EAE5D8; }
+    .em-link { color: #9A6F16; }
+    .em-footer-band { background-color: #FAF8F3; border-top: 1px solid #EAE5D8; }
+    .em-footer-txt { color: #78716C; }
+    .em-footer-copy { color: #A8A29E; }
 
-    /* ─── Dark mode ─── */
-    @media (prefers-color-scheme: dark) {
-      body{background-color:#0D0F1A!important}
-      .em-bg{background-color:#0D0F1A!important}
-      .em-card{background-color:#141624!important;border:1px solid rgba(99,102,241,0.18)!important}
-      .em-body-text{color:#94A3B8!important}
-      .em-h1{color:#F1F5F9!important}
-      .em-label{color:#64748B!important}
-      .em-value{color:#E2E8F0!important;font-weight:700}
-      .em-divider{background:linear-gradient(90deg,transparent 0%,rgba(99,102,241,0.3) 50%,transparent 100%)!important}
-      .em-footer-link{color:#818CF8!important}
-      .em-footer-text{color:#475569!important}
-      .em-footer-copy{color:#334155!important}
-      .em-note-bg{background:rgba(234,179,8,0.08)!important;border:1px solid rgba(234,179,8,0.2)!important}
-      .em-note-text{color:#FCD34D!important}
-      .em-info-bg{background:rgba(99,102,241,0.1)!important;border:1px solid rgba(99,102,241,0.25)!important}
-      .em-info-text{color:#A5B4FC!important}
-      .em-warn-bg{background:rgba(245,158,11,0.08)!important;border:1px solid rgba(245,158,11,0.2)!important}
-      .em-warn-text{color:#FCD34D!important}
-      .em-err-bg{background:rgba(239,68,68,0.08)!important;border:1px solid rgba(239,68,68,0.2)!important}
-      .em-err-text{color:#FCA5A5!important}
-      .em-success-bg{background:rgba(34,197,94,0.07)!important;border:1px solid rgba(34,197,94,0.2)!important}
-      .em-success-text{color:#86EFAC!important}
-      .em-row-bg{background:rgba(255,255,255,0.04)!important}
-      .em-sep{background:rgba(255,255,255,0.06)!important}
+    /* Progressive luxury CSS animations (never starts with opacity:0) */
+    @keyframes emCardRise { 0% { transform: translateY(10px); } 100% { transform: translateY(0); } }
+    @keyframes emFloat3D { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-5px); } }
+    @keyframes emAuraPulse { 0% { box-shadow: 0 0 0 0 rgba(229,193,88,0.34); } 70% { box-shadow: 0 0 0 14px rgba(229,193,88,0); } 100% { box-shadow: 0 0 0 0 rgba(229,193,88,0); } }
+    @keyframes emDotPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+    @keyframes emGoldSheen { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+
+    .em-anim-card { animation: emCardRise 0.65s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .em-anim-hero { animation: emGoldSheen 12s ease infinite; }
+    .em-anim-bar { animation: emGoldSheen 5.5s ease infinite; }
+    .em-anim-icon { animation: emFloat3D 3.8s ease-in-out infinite, emAuraPulse 3s ease-out infinite; }
+    .em-anim-dot { animation: emDotPulse 1.9s ease-in-out infinite; }
+    .em-btn { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+    .em-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.26) !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
     }
 
-    /* ─── Responsive ─── */
-    @media screen and (max-width:620px){
-      .em-wrap{width:100%!important}
-      .em-pad{padding:28px 20px!important}
-      .em-btn{display:block!important;width:auto!important;text-align:center!important}
-      h1{font-size:26px!important}
+    @media (prefers-color-scheme: dark) {
+      body, .em-bg { background-color: #07090E !important; }
+      .em-card { background-color: #0F1420 !important; border-color: rgba(212, 175, 55, 0.22) !important; box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65) !important; }
+      .em-h2, .em-strong, .em-kv-val { color: #F7F4EB !important; }
+      .em-body { color: #D6D1C4 !important; }
+      .em-muted, .em-kv-cell { color: #9C9688 !important; }
+      .em-surface { background-color: #161C2B !important; border-color: rgba(212, 175, 55, 0.16) !important; }
+      .em-vault { background-color: rgba(212,175,55,0.09) !important; border-color: rgba(229,193,88,0.32) !important; }
+      .em-vault-code { color: #F8E3A3 !important; }
+      .em-btn { background-color: #D4AF37 !important; background-image: linear-gradient(135deg,#DFB84C 0%,#B8891B 100%) !important; color: #0A0D16 !important; border-color: transparent !important; }
+      .em-callout-gold { background-color: rgba(212,175,55,0.10) !important; border-color: rgba(229,193,88,0.28) !important; border-left-color: #E5C158 !important; }
+      .em-callout-txt-gold { color: #F5E1A4 !important; }
+      .em-callout-info { background-color: rgba(59,130,246,0.10) !important; border-color: rgba(96,165,250,0.28) !important; border-left-color: #60A5FA !important; }
+      .em-callout-txt-info { color: #BFDBFE !important; }
+      .em-callout-warn { background-color: rgba(245,158,11,0.10) !important; border-color: rgba(251,191,36,0.28) !important; border-left-color: #FBBF24 !important; }
+      .em-callout-txt-warn { color: #FDE68A !important; }
+      .em-callout-danger { background-color: rgba(244,63,94,0.10) !important; border-color: rgba(251,113,133,0.28) !important; border-left-color: #FB7185 !important; }
+      .em-callout-txt-danger { color: #FECDD3 !important; }
+      .em-callout-success { background-color: rgba(16,185,129,0.10) !important; border-color: rgba(52,211,153,0.28) !important; border-left-color: #34D399 !important; }
+      .em-callout-txt-success { color: #A7F3D0 !important; }
+      .em-sep, .em-kv-cell { border-color: rgba(255, 255, 255, 0.09) !important; }
+      .em-link { color: #E5C158 !important; }
+      .em-footer-band { background-color: #0B0F19 !important; border-top-color: rgba(212, 175, 55, 0.16) !important; }
+      .em-footer-txt { color: #9C9688 !important; }
+      .em-footer-copy { color: #6B665B !important; }
+    }
+    [data-ogsc] .em-bg { background-color: #07090E !important; }
+    [data-ogsc] .em-card { background-color: #0F1420 !important; border-color: #362E19 !important; }
+    [data-ogsc] .em-h2, [data-ogsc] .em-strong, [data-ogsc] .em-kv-val { color: #F7F4EB !important; }
+    [data-ogsc] .em-body { color: #D6D1C4 !important; }
+    [data-ogsc] .em-surface { background-color: #161C2B !important; }
+    [data-ogsc] .em-footer-band { background-color: #0B0F19 !important; }
+
+    @media screen and (max-width: 600px) {
+      .em-outer-pad { padding: 14px 10px !important; }
+      .em-wrap { width: 100% !important; max-width: 100% !important; }
+      .em-card { border-radius: 18px !important; }
+      .em-header-pad { padding: 14px 18px !important; }
+      .em-hero-pad { padding: 30px 20px 28px !important; }
+      .em-pad { padding: 26px 20px !important; }
+      .em-footer-pad { padding: 20px 18px !important; }
+      .em-h1 { font-size: 23px !important; line-height: 1.25 !important; }
+      .em-sub { font-size: 14px !important; }
+      .em-otp-val { font-size: 28px !important; letter-spacing: 6px !important; }
+      .em-pwd-val { font-size: 17px !important; letter-spacing: 1px !important; }
+      .em-coupon-val { font-size: 22px !important; letter-spacing: 2px !important; }
+      .em-big-num { font-size: 30px !important; }
+      .em-btn { display: block !important; width: 100% !important; box-sizing: border-box !important; min-width: 0 !important; padding: 15px 18px !important; }
+      .em-stack { display: block !important; width: 100% !important; text-align: left !important; padding-left: 16px !important; padding-right: 16px !important; box-sizing: border-box !important; }
+      .em-stack-tight { display: block !important; width: 100% !important; padding-left: 0 !important; padding-right: 0 !important; text-align: left !important; }
     }
   </style>
 </head>
-<body class="em-bg" style="margin:0;padding:0;background-color:#F1F5F9">
-
-<table border="0" cellpadding="0" cellspacing="0" width="100%" class="em-bg" style="background-color:#F1F5F9">
+<body class="em-bg" style="margin:0;padding:0;background-color:#F3EFE6;">
+<div class="em-preheader" style="display:none;font-size:1px;color:#F3EFE6;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">Your SVK MART credentials are live. Sign in and set a personal passphrase.</div>
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="em-bg" style="background-color:#F3EFE6;">
   <tr>
-    <td align="center" style="padding:40px 16px">
-      <table border="0" cellpadding="0" cellspacing="0" width="600" class="em-wrap" style="max-width:600px;width:100%">
-
-        <!-- LOGO -->
+    <td align="center" class="em-outer-pad" style="padding:36px 16px;">
+      <!--[if mso]><table role="presentation" align="center" border="0" cellspacing="0" cellpadding="0" width="600"><tr><td><![endif]-->
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="600" class="em-wrap" style="max-width:600px;width:100%;">
         <tr>
-          <td align="center" style="padding-bottom:24px">
-            <table border="0" cellpadding="0" cellspacing="0">
+          <td class="em-card em-anim-card" style="background-color:#FFFFFF;border:1px solid #E5DEC9;border-radius:22px;overflow:hidden;">
+
+            <!-- SVK MART TOP LUXURY BRAND BAR -->
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="em-topbar" style="background-color:#0B0E17;">
               <tr>
-                <td style="background:linear-gradient(135deg,#6366F1 0%,#8B5CF6 50%,#EC4899 100%);border-radius:16px;padding:12px 22px">
-                  <table border="0" cellpadding="0" cellspacing="0"><tr>
-                    <td style="vertical-align:middle;padding-right:10px">
-                      <svg width="34" height="34" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle">
-                        <defs>
-                          <linearGradient id="lg1" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#818CF8"/><stop offset="100%" stop-color="#F472B6"/></linearGradient>
-                          <linearGradient id="lg2" x1="10" y1="2" x2="30" y2="38" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#E2E8F0"/></linearGradient>
-                        </defs>
-                        <rect x="2" y="2" width="36" height="36" rx="10" fill="url(#lg1)"/>
-                        <path d="M23 6L9 22H20L17 34L31 18H20L23 6Z" fill="url(#lg2)" stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>
-                      </svg>
-                    </td>
-                    <td style="vertical-align:middle">
-                      <span style="color:#FFFFFF;font-size:20px;font-weight:800;letter-spacing:-0.5px">SVK</span>
-                      <span style="color:rgba(255,255,255,0.7);font-size:12px;font-weight:500;display:block;letter-spacing:2px;margin-top:1px">E-COM PRO</span>
-                    </td>
-                  </tr></table>
-                </td>
-              </tr>
-            </table>
-          </td>
-        </tr>
-
-        <!-- HERO BANNER -->
-        <tr>
-          <td class="em-hero" style="background:linear-gradient(135deg,#6366F1 0%,#8B5CF6 60%,#EC4899 100%);border-radius:20px 20px 0 0;padding:44px 48px 36px;text-align:center" class="em-pad">
-            <div style="display:inline-block;background:rgba(255,255,255,0.15);border:2px solid rgba(255,255,255,0.35);border-radius:50%;width:72px;height:72px;line-height:72px;text-align:center;margin-bottom:20px">
-              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;margin-top:16px">
-                <path d="M20 7L12 3L4 7v5c0 4.42 3.4 8.57 8 9.56C16.6 20.57 20 16.42 20 12V7z" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" fill="none"/>
-                <path d="M9 12l2 2 4-4" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </div>
-            <h1 style="color:#FFFFFF;font-size:30px;font-weight:800;margin:0 0 8px 0;letter-spacing:-0.5px;line-height:1.2">Welcome to SVK E-Commerce</h1>
-            <p style="color:rgba(255,255,255,0.82);font-size:15px;margin:0">Your enterprise workspace is ready</p>
-          </td>
-        </tr>
-
-        <!-- MAIN CARD -->
-        <tr>
-          <td class="em-card em-pad" style="background-color:#FFFFFF;border:1px solid #E2E8F0;border-top:none;border-radius:0 0 20px 20px;padding:40px 48px">
-
-            <p class="em-body-text" style="color:#475569;font-size:15px;margin:0 0 6px">Hello, <strong class="em-value" style="color:#1E293B">{{user_name}}</strong></p>
-            <p class="em-body-text" style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 28px">
-              Your SVK E-Commerce Enterprise account has been created. Below are your login credentials — please change your password immediately after your first login.
-            </p>
-
-            <!-- CREDENTIALS BOX -->
-            <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:28px">
-              <tr>
-                <td class="em-info-bg" style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:12px;padding:20px 24px">
-                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <td class="em-header-pad" style="padding:16px 28px;">
+                  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
                     <tr>
-                      <td style="padding-bottom:10px">
-                        <span class="em-label" style="color:#64748B;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;font-weight:600">Temporary Password</span><br>
-                        <span class="em-value" style="color:#1E293B;font-size:22px;font-weight:800;font-family:monospace;letter-spacing:2px;margin-top:4px;display:inline-block">{{password}}</span>
+                      <td style="vertical-align:middle;">
+                        <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+                          <tr>
+                            <td style="vertical-align:middle;">
+                              <img data-cid="svk-mart-logo" src="data:image/png;base64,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" width="40" height="40" alt="SVK MART" style="display:block;border:0;outline:none;width:40px;height:40px;">
+                            </td>
+                            <td style="padding-left:12px;vertical-align:middle;">
+                              <span style="color:#FAF6EC;font-size:17px;font-weight:800;letter-spacing:1.8px;display:block;line-height:1.1;">SVK MART</span>
+                              <span style="color:#D4AF37;font-size:10px;font-weight:700;letter-spacing:2.2px;text-transform:uppercase;display:block;margin-top:3px;">OFFICIAL ACCESS</span>
+                            </td>
+                          </tr>
+                        </table>
                       </td>
-                    </tr>
-                    <tr>
-                      <td>
-                        <span class="em-info-text" style="color:#1D4ED8;font-size:12px">⚠️ Change this password immediately after logging in.</span>
+                      <td align="right" style="vertical-align:middle;">
+                        <span style="display:inline-block;background-color:rgba(212,175,55,0.12);border:1px solid rgba(229,193,88,0.40);border-radius:999px;padding:5px 12px;color:#F5E1A4;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;">
+                          <span class="em-anim-dot" style="display:inline-block;width:6px;height:6px;border-radius:50%;background-color:#E5C158;margin-right:6px;vertical-align:middle;"></span>Account Active
+                        </span>
                       </td>
                     </tr>
                   </table>
                 </td>
               </tr>
-            </table>
-
-            <!-- CTA BUTTON -->
-            <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:28px">
               <tr>
-                <td align="center">
-                  <a href="{{dashboard_url}}" target="_blank" class="em-btn" style="display:inline-block;background:linear-gradient(135deg,#6366F1 0%,#8B5CF6 100%);color:#FFFFFF;font-size:16px;font-weight:700;text-decoration:none;padding:16px 48px;border-radius:12px;min-width:240px;text-align:center;box-shadow:0 4px 20px rgba(99,102,241,0.35);letter-spacing:0.3px">
-                    Access Dashboard →
-                  </a>
-                </td>
+                <td class="em-accent-bar em-anim-bar" height="3" style="height:3px;font-size:0;line-height:0;background-color:#D4AF37;background-image:linear-gradient(90deg,#8A6314 0%,#E5C158 35%,#FFF2C2 50%,#E5C158 65%,#8A6314 100%);">&nbsp;</td>
               </tr>
             </table>
 
-            <!-- TIPS -->
-            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <!-- ATMOSPHERIC 3D LUXURY HERO -->
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="em-hero em-anim-hero" style="background-color:#0C101B;background-image:linear-gradient(145deg,#0B0E17 0%,#161D30 58%,#211A11 100%);">
               <tr>
-                <td style="border-top:1px solid #E2E8F0" class="em-sep">
-                  <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-top:20px">
+                <td align="center" class="em-hero-pad" style="padding:40px 40px 36px;text-align:center;">
+                  <table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 18px;">
                     <tr>
-                      <td style="padding:6px 0"><span class="em-body-text" style="color:#475569;font-size:13px">✅ &nbsp;Set up your company profile</span></td>
-                    </tr>
-                    <tr>
-                      <td style="padding:6px 0"><span class="em-body-text" style="color:#475569;font-size:13px">✅ &nbsp;Invite team members and assign roles</span></td>
-                    </tr>
-                    <tr>
-                      <td style="padding:6px 0"><span class="em-body-text" style="color:#475569;font-size:13px">✅ &nbsp;Configure products, branches and inventory</span></td>
+                      <td class="em-anim-icon" style="padding:8px;border-radius:26px;background-color:rgba(212,175,55,0.08);border:1px solid rgba(229,193,88,0.28);">
+                        <img data-cid="icon-account-created" src="data:image/png;base64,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" width="72" height="72" alt="Account Keycard" style="display:block;border:0;outline:none;width:72px;height:72px;">
+                      </td>
                     </tr>
                   </table>
+                  <p style="margin:0 0 8px;color:#E8C76A;font-size:11px;font-weight:700;letter-spacing:2.4px;text-transform:uppercase;">Privileged Provisioning</p>
+                  <h1 class="em-h1" style="margin:0 0 10px;color:#FCF9F2;font-size:27px;font-weight:800;letter-spacing:-0.5px;line-height:1.22;">Your SVK MART Account is Ready</h1>
+                  <p class="em-sub" style="margin:0 auto;color:rgba(248,244,235,0.78);font-size:15px;line-height:1.55;max-width:440px;">Administrator-provisioned workspace credentials are active for immediate sign-in.</p>
                 </td>
               </tr>
             </table>
 
+            <!-- BODY CONTENT -->
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+              <tr>
+                <td class="em-pad" style="padding:36px 42px;">
+                  
+      <p class="em-body" style="margin:0 0 10px;font-size:15px;line-height:1.6;">Hello <strong class="em-strong">{{user_name}}</strong>,</p>
+      <p class="em-body" style="margin:0 0 26px;font-size:15px;line-height:1.7;">
+        Welcome to <strong class="em-strong">SVK MART</strong>. Your workspace access has been provisioned. Sign in using the encrypted temporary passphrase below.
+      </p>
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:22px;">
+        <tr>
+          <td class="em-vault" style="background-color:#FAF7F0;border:1px solid #DFD6C0;border-radius:16px;overflow:hidden;">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+              <tr><td class="em-vault-accent" height="3" style="height:3px;font-size:0;line-height:0;background-color:#C9A227;">&nbsp;</td></tr>
+              <tr>
+                <td style="padding:24px;text-align:center;">
+                  <span class="em-muted" style="display:block;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;margin-bottom:10px;">Temporary Access Passphrase</span>
+                  <span class="em-vault-code em-pwd-val" style="display:inline-block;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:21px;font-weight:800;letter-spacing:2px;word-break:break-all;">{{password}}</span>
+                  <span class="em-muted" style="display:block;font-size:12px;margin-top:10px;">Single-use credential &bull; Update upon first login</span>
+                </td>
+              </tr>
+            </table>
           </td>
         </tr>
-
-        <!-- FOOTER -->
-        <tr><td align="center" style="padding:32px 0 8px">
-          <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:20px">
-            <tr><td height="1" class="em-divider" style="background:linear-gradient(90deg,transparent 0%,#CBD5E1 50%,transparent 100%);font-size:0;line-height:0">&nbsp;</td></tr>
-          </table>
-          <table border="0" cellpadding="0" cellspacing="0" style="margin-bottom:12px"><tr>
-            <td style="padding:0 12px;border-right:1px solid #E2E8F0"><a href="https://svkdthworld.shop" target="_blank" class="em-footer-link" style="color:#6366F1;font-size:13px;text-decoration:none">Website</a></td>
-            <td style="padding:0 12px;border-right:1px solid #E2E8F0"><a href="mailto:svkdthworld@gmail.com" class="em-footer-link" style="color:#6366F1;font-size:13px;text-decoration:none">Support</a></td>
-            <td style="padding:0 12px"><a href="https://svkdthworld.shop/privacy" target="_blank" class="em-footer-link" style="color:#6366F1;font-size:13px;text-decoration:none">Privacy</a></td>
-          </tr></table>
-          <p class="em-footer-text" style="color:#94A3B8;font-size:12px;margin:0 0 4px">SVK E-Commerce Pvt. Ltd. &bull; Enterprise Division</p>
-          <p class="em-footer-copy" style="color:#CBD5E1;font-size:11px;margin:0">&copy; 2026 SVK E-Commerce. All rights reserved.</p>
-        </td></tr>
-
       </table>
+      
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:24px;">
+    <tr>
+      <td class="em-callout-warn" style="background-color:#FFFBF0;border:1px solid #FDE68A;border-left:4px solid #D97706;border-radius:14px;padding:15px 18px;">
+        <p class="em-callout-txt-warn" style="margin:0;color:#92400E;font-size:13px;line-height:1.6;">
+          <strong>Security Best Practice:</strong> Open your SVK MART Security settings right after logging in to replace this temporary passphrase.
+        </p>
+      </td>
+    </tr>
+  </table>
+      
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:26px;">
+    <tr>
+      <td align="center">
+        <a href="{{dashboard_url}}" target="_blank" class="em-btn" style="display:inline-block;background-color:#0E1320;background-image:linear-gradient(135deg,#0E1320 0%,#1E2740 100%);border:1px solid #D4AF37;color:#FFFFFF;font-size:14px;font-weight:700;letter-spacing:0.3px;text-decoration:none;padding:15px 40px;border-radius:12px;min-width:225px;text-align:center;box-shadow:0 10px 26px rgba(14,19,32,0.28);">Enter SVK MART Workspace &rarr;</a>
+      </td>
+    </tr>
+  </table>
+      
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="em-surface" style="background-color:#FAF8F3;border:1px solid #E6DEC8;border-radius:16px;margin-bottom:22px;">
+    <tr>
+      <td style="padding:20px 22px;">
+        <p class="em-muted" style="margin:0 0 14px;color:#78716C;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;">First-Time Activation</p>
+        <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+          
+    <tr>
+      <td style="padding:0 0 14px;vertical-align:top;width:30px;">
+        <span style="display:inline-block;width:24px;height:24px;border-radius:8px;background-color:#0E1320;color:#E5C158;font-size:12px;font-weight:800;line-height:24px;text-align:center;">1</span>
+      </td>
+      <td style="padding-left:10px;padding-bottom:14px;vertical-align:top;">
+        <p class="em-strong" style="margin:0 0 2px;font-size:14px;font-weight:700;color:#0F172A;">Access Sign-In Portal</p>
+        <p class="em-muted" style="margin:0;font-size:13px;line-height:1.5;color:#57534E;">Launch the SVK MART console via the button above.</p>
+      </td>
+    </tr>
+
+    <tr>
+      <td style="padding:0 0 14px;vertical-align:top;width:30px;">
+        <span style="display:inline-block;width:24px;height:24px;border-radius:8px;background-color:#0E1320;color:#E5C158;font-size:12px;font-weight:800;line-height:24px;text-align:center;">2</span>
+      </td>
+      <td style="padding-left:10px;padding-bottom:14px;vertical-align:top;">
+        <p class="em-strong" style="margin:0 0 2px;font-size:14px;font-weight:700;color:#0F172A;">Authenticate Session</p>
+        <p class="em-muted" style="margin:0;font-size:13px;line-height:1.5;color:#57534E;">Enter your email address and temporary passphrase.</p>
+      </td>
+    </tr>
+
+    <tr>
+      <td style="padding:0;vertical-align:top;width:30px;">
+        <span style="display:inline-block;width:24px;height:24px;border-radius:8px;background-color:#0E1320;color:#E5C158;font-size:12px;font-weight:800;line-height:24px;text-align:center;">3</span>
+      </td>
+      <td style="padding-left:10px;padding-bottom:0;vertical-align:top;">
+        <p class="em-strong" style="margin:0 0 2px;font-size:14px;font-weight:700;color:#0F172A;">Personalize Security</p>
+        <p class="em-muted" style="margin:0;font-size:13px;line-height:1.5;color:#57534E;">Rotate your password and verify recovery preferences.</p>
+      </td>
+    </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+      
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+    <tr>
+      <td class="em-sep" style="border-top:1px solid #EAE5D8;padding-top:18px;">
+        <p class="em-muted" style="margin:0 0 6px;color:#78716C;font-size:12px;">Direct link not responding? Paste this URL into your browser:</p>
+        <p style="margin:0;font-size:11px;line-height:1.5;word-break:break-all;"><a href="{{dashboard_url}}" target="_blank" class="em-link" style="text-decoration:underline;">{{dashboard_url}}</a></p>
+      </td>
+    </tr>
+  </table>
+    
+                </td>
+              </tr>
+            </table>
+
+            <!-- EDITORIAL LUXURY FOOTER -->
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="em-footer-band" style="background-color:#FAF8F3;border-top:1px solid #EAE5D8;">
+              <tr>
+                <td class="em-footer-pad" style="padding:24px 40px;text-align:center;">
+                  <p class="em-footer-txt" style="margin:0 0 8px;color:#78716C;font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;">
+                    SVK MART &bull; Encrypted Commerce &bull; Concierge Support
+                  </p>
+                  <p class="em-footer-copy" style="margin:0;color:#A8A29E;font-size:12px;line-height:1.6;">
+                    Official credential dispatch from SVK MART Identity &amp; Access.
+                  </p>
+                  <p class="em-footer-copy" style="margin:8px 0 0;color:#A8A29E;font-size:11px;">
+                    &copy; 2026 SVK MART. All rights reserved.
+                  </p>
+                </td>
+              </tr>
+            </table>
+
+          </td>
+        </tr>
+      </table>
+      <!--[if mso]></td></tr></table><![endif]-->
     </td>
   </tr>
 </table>

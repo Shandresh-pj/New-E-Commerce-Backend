@@ -35,7 +35,8 @@ export class TemplateRenderer {
         let rendered = templateContent;
         for (const [key, value] of Object.entries(variables)) {
             const regex = new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'g');
-            rendered = rendered.replace(regex, String(value ?? ''));
+            const safeVal = String(value ?? '');
+            rendered = rendered.replace(regex, () => safeVal);
         }
 
         // Warn about any remaining unresolved placeholders in dev/staging

@@ -1,118 +1,290 @@
 <!DOCTYPE html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="x-apple-disable-message-reformatting">
-  <meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
-  <title>Shipping Update — SVK E-Commerce</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="x-apple-disable-message-reformatting">
+  <meta name="format-detection" content="telephone=no,address=no,email=no,date=no,url=no">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>Shipment Update — SVK MART</title>
   <!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
   <style>
-    :root{color-scheme:light dark}
-    body,table,td,a{-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}
-    table,td{mso-table-lspace:0;mso-table-rspace:0}table{border-collapse:collapse!important}
-    a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important}
-    body{margin:0;padding:0;width:100%;background-color:#F1F5F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif}
-    .em-bg{background-color:#F1F5F9}.em-card{background-color:#FFFFFF;border:1px solid #E2E8F0}
-    .em-body-text{color:#475569}.em-value{color:#1E293B;font-weight:700}.em-label{color:#64748B}
-    .em-divider{background:linear-gradient(90deg,transparent,#CBD5E1,transparent)}
-    .em-footer-link{color:#6366F1}.em-footer-text{color:#94A3B8}.em-footer-copy{color:#CBD5E1}
-    .em-info-bg{background:#EFF6FF;border:1px solid #BFDBFE}.em-info-text{color:#1D4ED8}
-    .em-row-bg{background:#F8FAFC}
-    @media(prefers-color-scheme:dark){
-      body{background-color:#0D0F1A!important}.em-bg{background-color:#0D0F1A!important}
-      .em-card{background-color:#141624!important;border:1px solid rgba(99,102,241,0.18)!important}
-      .em-body-text{color:#94A3B8!important}.em-value{color:#E2E8F0!important}.em-label{color:#64748B!important}
-      .em-divider{background:linear-gradient(90deg,transparent,rgba(99,102,241,0.3),transparent)!important}
-      .em-footer-link{color:#818CF8!important}.em-footer-text{color:#475569!important}.em-footer-copy{color:#334155!important}
-      .em-info-bg{background:rgba(99,102,241,0.1)!important;border:1px solid rgba(99,102,241,0.25)!important}.em-info-text{color:#A5B4FC!important}
-      .em-row-bg{background:rgba(255,255,255,0.04)!important}
+    :root { color-scheme: light dark; }
+    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+    img { -ms-interpolation-mode: bicubic; border: 0; height: auto; outline: none; text-decoration: none; }
+    table { border-collapse: collapse !important; }
+    a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; }
+
+    body { margin: 0; padding: 0; width: 100% !important; background-color: #F3EFE6; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+    .em-bg { background-color: #F3EFE6; }
+    .em-card { background-color: #FFFFFF; border: 1px solid #E5DEC9; box-shadow: 0 26px 64px rgba(11, 14, 23, 0.09); }
+    .em-topbar { background-color: #0B0E17; }
+    .em-hero { background-color: #100E28; background-image: linear-gradient(145deg,#0C0A1E 0%,#1E1A4A 58%,#2D276E 100%); background-size: 160% 160%; }
+    .em-accent-bar { background-color: #6366F1; background-image: linear-gradient(90deg,#3730A3 0%,#818CF8 35%,#E0E7FF 50%,#818CF8 65%,#3730A3 100%); background-size: 200% 200%; }
+    .em-h2 { color: #0F172A; }
+    .em-body { color: #44403C; }
+    .em-muted { color: #78716C; }
+    .em-strong { color: #0F172A; }
+    .em-surface { background-color: #FAF8F3; border: 1px solid #E6DEC8; }
+    .em-vault { background-color: #F6F7FF; border: 1px solid #D4D9FA; }
+    .em-vault-accent { background-color: #4F46E5; }
+    .em-vault-code { color: #1E1B4B; }
+    .em-kv-val { color: #0F172A; }
+    .em-callout-gold { background-color: #FAF7EF; border: 1px solid #E5DEC9; border-left: 4px solid #C9A227; }
+    .em-callout-txt-gold { color: #5C4716; }
+    .em-callout-info { background-color: #F2F7FF; border: 1px solid #C7DBFA; border-left: 4px solid #2563EB; }
+    .em-callout-txt-info { color: #1E3A8A; }
+    .em-callout-warn { background-color: #FFFBF0; border: 1px solid #FDE68A; border-left: 4px solid #D97706; }
+    .em-callout-txt-warn { color: #92400E; }
+    .em-callout-danger { background-color: #FFF4F6; border: 1px solid #FECDD3; border-left: 4px solid #E11D48; }
+    .em-callout-txt-danger { color: #9F1239; }
+    .em-callout-success { background-color: #F1FBF6; border: 1px solid #BBEAD8; border-left: 4px solid #059669; }
+    .em-callout-txt-success { color: #065F46; }
+    .em-sep { border-top: 1px solid #EAE5D8; }
+    .em-kv-cell { border-bottom-color: #EAE5D8; }
+    .em-link { color: #4338CA; }
+    .em-footer-band { background-color: #FAF8F3; border-top: 1px solid #EAE5D8; }
+    .em-footer-txt { color: #78716C; }
+    .em-footer-copy { color: #A8A29E; }
+
+    /* Progressive luxury CSS animations (never starts with opacity:0) */
+    @keyframes emCardRise { 0% { transform: translateY(10px); } 100% { transform: translateY(0); } }
+    @keyframes emFloat3D { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-5px); } }
+    @keyframes emAuraPulse { 0% { box-shadow: 0 0 0 0 rgba(229,193,88,0.34); } 70% { box-shadow: 0 0 0 14px rgba(229,193,88,0); } 100% { box-shadow: 0 0 0 0 rgba(229,193,88,0); } }
+    @keyframes emDotPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+    @keyframes emGoldSheen { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+
+    .em-anim-card { animation: emCardRise 0.65s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .em-anim-hero { animation: emGoldSheen 12s ease infinite; }
+    .em-anim-bar { animation: emGoldSheen 5.5s ease infinite; }
+    .em-anim-icon { animation: emFloat3D 3.8s ease-in-out infinite, emAuraPulse 3s ease-out infinite; }
+    .em-anim-dot { animation: emDotPulse 1.9s ease-in-out infinite; }
+    .em-btn { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+    .em-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.26) !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
     }
-    @media screen and (max-width:620px){.em-wrap{width:100%!important}.em-pad{padding:28px 20px!important}.em-btn{display:block!important;width:auto!important;text-align:center!important}}
+
+    @media (prefers-color-scheme: dark) {
+      body, .em-bg { background-color: #07090E !important; }
+      .em-card { background-color: #0F1420 !important; border-color: rgba(212, 175, 55, 0.22) !important; box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65) !important; }
+      .em-h2, .em-strong, .em-kv-val { color: #F7F4EB !important; }
+      .em-body { color: #D6D1C4 !important; }
+      .em-muted, .em-kv-cell { color: #9C9688 !important; }
+      .em-surface { background-color: #161C2B !important; border-color: rgba(212, 175, 55, 0.16) !important; }
+      .em-vault { background-color: rgba(99,102,241,0.12) !important; border-color: rgba(165,180,252,0.34) !important; }
+      .em-vault-code { color: #E0E7FF !important; }
+      .em-btn { background-color: #818CF8 !important; background-image: linear-gradient(135deg,#818CF8 0%,#6366F1 100%) !important; color: #0C0A1E !important; border-color: transparent !important; }
+      .em-callout-gold { background-color: rgba(212,175,55,0.10) !important; border-color: rgba(229,193,88,0.28) !important; border-left-color: #E5C158 !important; }
+      .em-callout-txt-gold { color: #F5E1A4 !important; }
+      .em-callout-info { background-color: rgba(59,130,246,0.10) !important; border-color: rgba(96,165,250,0.28) !important; border-left-color: #60A5FA !important; }
+      .em-callout-txt-info { color: #BFDBFE !important; }
+      .em-callout-warn { background-color: rgba(245,158,11,0.10) !important; border-color: rgba(251,191,36,0.28) !important; border-left-color: #FBBF24 !important; }
+      .em-callout-txt-warn { color: #FDE68A !important; }
+      .em-callout-danger { background-color: rgba(244,63,94,0.10) !important; border-color: rgba(251,113,133,0.28) !important; border-left-color: #FB7185 !important; }
+      .em-callout-txt-danger { color: #FECDD3 !important; }
+      .em-callout-success { background-color: rgba(16,185,129,0.10) !important; border-color: rgba(52,211,153,0.28) !important; border-left-color: #34D399 !important; }
+      .em-callout-txt-success { color: #A7F3D0 !important; }
+      .em-sep, .em-kv-cell { border-color: rgba(255, 255, 255, 0.09) !important; }
+      .em-link { color: #A5B4FC !important; }
+      .em-footer-band { background-color: #0B0F19 !important; border-top-color: rgba(212, 175, 55, 0.16) !important; }
+      .em-footer-txt { color: #9C9688 !important; }
+      .em-footer-copy { color: #6B665B !important; }
+    }
+    [data-ogsc] .em-bg { background-color: #07090E !important; }
+    [data-ogsc] .em-card { background-color: #0F1420 !important; border-color: #362E19 !important; }
+    [data-ogsc] .em-h2, [data-ogsc] .em-strong, [data-ogsc] .em-kv-val { color: #F7F4EB !important; }
+    [data-ogsc] .em-body { color: #D6D1C4 !important; }
+    [data-ogsc] .em-surface { background-color: #161C2B !important; }
+    [data-ogsc] .em-footer-band { background-color: #0B0F19 !important; }
+
+    @media screen and (max-width: 600px) {
+      .em-outer-pad { padding: 14px 10px !important; }
+      .em-wrap { width: 100% !important; max-width: 100% !important; }
+      .em-card { border-radius: 18px !important; }
+      .em-header-pad { padding: 14px 18px !important; }
+      .em-hero-pad { padding: 30px 20px 28px !important; }
+      .em-pad { padding: 26px 20px !important; }
+      .em-footer-pad { padding: 20px 18px !important; }
+      .em-h1 { font-size: 23px !important; line-height: 1.25 !important; }
+      .em-sub { font-size: 14px !important; }
+      .em-otp-val { font-size: 28px !important; letter-spacing: 6px !important; }
+      .em-pwd-val { font-size: 17px !important; letter-spacing: 1px !important; }
+      .em-coupon-val { font-size: 22px !important; letter-spacing: 2px !important; }
+      .em-big-num { font-size: 30px !important; }
+      .em-btn { display: block !important; width: 100% !important; box-sizing: border-box !important; min-width: 0 !important; padding: 15px 18px !important; }
+      .em-stack { display: block !important; width: 100% !important; text-align: left !important; padding-left: 16px !important; padding-right: 16px !important; box-sizing: border-box !important; }
+      .em-stack-tight { display: block !important; width: 100% !important; padding-left: 0 !important; padding-right: 0 !important; text-align: left !important; }
+    }
   </style>
 </head>
-<body class="em-bg" style="margin:0;padding:0;background-color:#F1F5F9">
-<table border="0" cellpadding="0" cellspacing="0" width="100%" class="em-bg" style="background-color:#F1F5F9">
-<tr><td align="center" style="padding:40px 16px">
-<table border="0" cellpadding="0" cellspacing="0" width="600" class="em-wrap" style="max-width:600px;width:100%">
+<body class="em-bg" style="margin:0;padding:0;background-color:#F3EFE6;">
+<div class="em-preheader" style="display:none;font-size:1px;color:#F3EFE6;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">Order #{{order_id}} is now: {{shipping_status}} via {{carrier_name}}.</div>
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="em-bg" style="background-color:#F3EFE6;">
+  <tr>
+    <td align="center" class="em-outer-pad" style="padding:36px 16px;">
+      <!--[if mso]><table role="presentation" align="center" border="0" cellspacing="0" cellpadding="0" width="600"><tr><td><![endif]-->
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="600" class="em-wrap" style="max-width:600px;width:100%;">
+        <tr>
+          <td class="em-card em-anim-card" style="background-color:#FFFFFF;border:1px solid #E5DEC9;border-radius:22px;overflow:hidden;">
 
-  <!-- LOGO -->
-  <tr><td align="center" style="padding-bottom:24px">
-    <table border="0" cellpadding="0" cellspacing="0"><tr>
-      <td style="background:linear-gradient(135deg,#6366F1 0%,#8B5CF6 50%,#EC4899 100%);border-radius:16px;padding:12px 22px">
-        <table border="0" cellpadding="0" cellspacing="0"><tr>
-          <td style="vertical-align:middle;padding-right:10px">
-            <svg width="34" height="34" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle">
-              <defs><linearGradient id="lg1" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#818CF8"/><stop offset="100%" stop-color="#F472B6"/></linearGradient><linearGradient id="lg2" x1="10" y1="2" x2="30" y2="38" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#E2E8F0"/></linearGradient></defs>
-              <rect x="2" y="2" width="36" height="36" rx="10" fill="url(#lg1)"/>
-              <path d="M23 6L9 22H20L17 34L31 18H20L23 6Z" fill="url(#lg2)" stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>
-            </svg>
+            <!-- SVK MART TOP LUXURY BRAND BAR -->
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="em-topbar" style="background-color:#0B0E17;">
+              <tr>
+                <td class="em-header-pad" style="padding:16px 28px;">
+                  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+                    <tr>
+                      <td style="vertical-align:middle;">
+                        <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+                          <tr>
+                            <td style="vertical-align:middle;">
+                              <img data-cid="svk-mart-logo" src="data:image/png;base64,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" width="40" height="40" alt="SVK MART" style="display:block;border:0;outline:none;width:40px;height:40px;">
+                            </td>
+                            <td style="padding-left:12px;vertical-align:middle;">
+                              <span style="color:#FAF6EC;font-size:17px;font-weight:800;letter-spacing:1.8px;display:block;line-height:1.1;">SVK MART</span>
+                              <span style="color:#D4AF37;font-size:10px;font-weight:700;letter-spacing:2.2px;text-transform:uppercase;display:block;margin-top:3px;">LOGISTICS DISPATCH</span>
+                            </td>
+                          </tr>
+                        </table>
+                      </td>
+                      <td align="right" style="vertical-align:middle;">
+                        <span style="display:inline-block;background-color:rgba(129,140,248,0.15);border:1px solid rgba(199,210,254,0.38);border-radius:999px;padding:5px 12px;color:#E0E7FF;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;">
+                          <span class="em-anim-dot" style="display:inline-block;width:6px;height:6px;border-radius:50%;background-color:#A5B4FC;margin-right:6px;vertical-align:middle;"></span>In Transit
+                        </span>
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+              <tr>
+                <td class="em-accent-bar em-anim-bar" height="3" style="height:3px;font-size:0;line-height:0;background-color:#6366F1;background-image:linear-gradient(90deg,#3730A3 0%,#818CF8 35%,#E0E7FF 50%,#818CF8 65%,#3730A3 100%);">&nbsp;</td>
+              </tr>
+            </table>
+
+            <!-- ATMOSPHERIC 3D LUXURY HERO -->
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="em-hero em-anim-hero" style="background-color:#100E28;background-image:linear-gradient(145deg,#0C0A1E 0%,#1E1A4A 58%,#2D276E 100%);">
+              <tr>
+                <td align="center" class="em-hero-pad" style="padding:40px 40px 36px;text-align:center;">
+                  <table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 18px;">
+                    <tr>
+                      <td class="em-anim-icon" style="padding:8px;border-radius:26px;background-color:rgba(129,140,248,0.10);border:1px solid rgba(199,210,254,0.30);">
+                        <img data-cid="icon-shipping-update" src="data:image/png;base64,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" width="72" height="72" alt="Express Courier Cube" style="display:block;border:0;outline:none;width:72px;height:72px;">
+                      </td>
+                    </tr>
+                  </table>
+                  <p style="margin:0 0 8px;color:#C4B5FD;font-size:11px;font-weight:700;letter-spacing:2.4px;text-transform:uppercase;">Live Dispatch Status</p>
+                  <h1 class="em-h1" style="margin:0 0 10px;color:#FCF9F2;font-size:27px;font-weight:800;letter-spacing:-0.5px;line-height:1.22;">Shipment On The Move</h1>
+                  <p class="em-sub" style="margin:0 auto;color:rgba(248,244,235,0.78);font-size:15px;line-height:1.55;max-width:440px;">Latest courier milestone for SVK MART order #{{order_id}}.</p>
+                </td>
+              </tr>
+            </table>
+
+            <!-- BODY CONTENT -->
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+              <tr>
+                <td class="em-pad" style="padding:36px 42px;">
+                  
+      <p class="em-body" style="margin:0 0 10px;font-size:15px;line-height:1.6;">Hello <strong class="em-strong">{{user_name}}</strong>,</p>
+      <p class="em-body" style="margin:0 0 22px;font-size:15px;line-height:1.7;">
+        Your <strong class="em-strong">SVK MART</strong> shipment status has just updated to <strong class="em-strong">{{shipping_status}}</strong>.
+      </p>
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:22px;">
+        <tr>
+          <td class="em-vault" style="background-color:#F6F7FF;border:1px solid #D4D9FA;border-radius:16px;overflow:hidden;">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+              <tr><td class="em-vault-accent" height="3" style="height:3px;font-size:0;line-height:0;background-color:#4F46E5;">&nbsp;</td></tr>
+              <tr>
+                <td style="padding:18px 20px;">
+                  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+                    <tr>
+                      <td align="center" class="em-link" style="width:33%;font-size:12px;font-weight:700;color:#4338CA;">&#10003; Packed</td>
+                      <td align="center" class="em-vault-code" style="width:34%;font-size:12px;font-weight:800;color:#1E1B4B;">&bull; In Transit</td>
+                      <td align="center" class="em-muted" style="width:33%;font-size:12px;font-weight:600;">&#9675; Delivered</td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
           </td>
-          <td style="vertical-align:middle">
-            <span style="color:#FFFFFF;font-size:20px;font-weight:800;letter-spacing:-0.5px">SVK</span>
-            <span style="color:rgba(255,255,255,0.7);font-size:12px;font-weight:500;display:block;letter-spacing:2px;margin-top:1px">E-COM PRO</span>
-          </td>
-        </tr></table>
+        </tr>
+      </table>
+      
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="em-surface" style="background-color:#FAF8F3;border:1px solid #E6DEC8;border-radius:16px;overflow:hidden;margin-bottom:24px;">
+    
+    <tr>
+      <td class="em-stack em-kv-cell" style="padding:13px 18px;font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#78716C;border-bottom:1px solid #EAE5D8;">Order Reference</td>
+      <td align="right" class="em-stack em-kv-val " style="padding:13px 18px;font-size:14px;font-weight:700;color:#0F172A;font-variant-numeric:tabular-nums;border-bottom:1px solid #EAE5D8;">#{{order_id}}</td>
+    </tr>
+
+    <tr>
+      <td class="em-stack em-kv-cell" style="padding:13px 18px;font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#78716C;border-bottom:1px solid #EAE5D8;">Current Milestone</td>
+      <td align="right" class="em-stack em-kv-val " style="padding:13px 18px;font-size:14px;font-weight:700;color:#0F172A;font-variant-numeric:tabular-nums;border-bottom:1px solid #EAE5D8;">{{shipping_status}}</td>
+    </tr>
+
+    <tr>
+      <td class="em-stack em-kv-cell" style="padding:13px 18px;font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#78716C;border-bottom:1px solid #EAE5D8;">Logistics Partner</td>
+      <td align="right" class="em-stack em-kv-val " style="padding:13px 18px;font-size:14px;font-weight:700;color:#0F172A;font-variant-numeric:tabular-nums;border-bottom:1px solid #EAE5D8;">{{carrier_name}}</td>
+    </tr>
+
+    <tr>
+      <td class="em-stack em-kv-cell" style="padding:13px 18px;font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#78716C;border-bottom:1px solid #EAE5D8;">Tracking Code</td>
+      <td align="right" class="em-stack em-kv-val " style="padding:13px 18px;font-size:14px;font-weight:700;color:#0F172A;font-variant-numeric:tabular-nums;border-bottom:1px solid #EAE5D8;">{{tracking_number}}</td>
+    </tr>
+
+    <tr>
+      <td class="em-stack em-kv-cell" style="padding:13px 18px;font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#78716C;">Expected Delivery</td>
+      <td align="right" class="em-stack em-kv-val " style="padding:13px 18px;font-size:14px;font-weight:700;color:#0F172A;font-variant-numeric:tabular-nums;">{{delivery_date}}</td>
+    </tr>
+  </table>
+      
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:26px;">
+    <tr>
+      <td align="center">
+        <a href="{{tracking_url}}" target="_blank" class="em-btn" style="display:inline-block;background-color:#2E2873;background-image:linear-gradient(135deg,#1E1B4B 0%,#4F46E5 100%);border:1px solid #A5B4FC;color:#FFFFFF;font-size:14px;font-weight:700;letter-spacing:0.3px;text-decoration:none;padding:15px 40px;border-radius:12px;min-width:225px;text-align:center;box-shadow:0 10px 26px rgba(67,56,202,0.28);">Track Live Courier &rarr;</a>
       </td>
-    </tr></table>
-  </td></tr>
+    </tr>
+  </table>
+      
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+    <tr>
+      <td class="em-sep" style="border-top:1px solid #EAE5D8;padding-top:18px;">
+        <p class="em-muted" style="margin:0 0 6px;color:#78716C;font-size:12px;">Direct link not responding? Paste this URL into your browser:</p>
+        <p style="margin:0;font-size:11px;line-height:1.5;word-break:break-all;"><a href="{{tracking_url}}" target="_blank" class="em-link" style="text-decoration:underline;">{{tracking_url}}</a></p>
+      </td>
+    </tr>
+  </table>
+    
+                </td>
+              </tr>
+            </table>
 
-  <!-- HERO (teal/logistics) -->
-  <tr><td style="background:linear-gradient(135deg,#0891B2 0%,#0D9488 100%);border-radius:20px 20px 0 0;padding:44px 48px 36px;text-align:center" class="em-pad">
-    <div style="display:inline-block;background:rgba(255,255,255,0.15);border:2px solid rgba(255,255,255,0.35);border-radius:50%;width:72px;height:72px;line-height:72px;text-align:center;margin-bottom:20px">
-      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;margin-top:16px">
-        <rect x="1" y="3" width="15" height="13" stroke="#FFF" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M16 8h4l3 3v5h-7V8z" stroke="#FFF" stroke-width="2" stroke-linejoin="round"/>
-        <circle cx="5.5" cy="18.5" r="2.5" stroke="#FFF" stroke-width="2"/>
-        <circle cx="18.5" cy="18.5" r="2.5" stroke="#FFF" stroke-width="2"/>
-      </svg>
-    </div>
-    <h1 style="color:#FFFFFF;font-size:28px;font-weight:800;margin:0 0 8px;letter-spacing:-0.5px">Shipping Update</h1>
-    <p style="color:rgba(255,255,255,0.82);font-size:15px;margin:0">Order #{{order_id}} — {{shipping_status}}</p>
-  </td></tr>
+            <!-- EDITORIAL LUXURY FOOTER -->
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="em-footer-band" style="background-color:#FAF8F3;border-top:1px solid #EAE5D8;">
+              <tr>
+                <td class="em-footer-pad" style="padding:24px 40px;text-align:center;">
+                  <p class="em-footer-txt" style="margin:0 0 8px;color:#78716C;font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;">
+                    SVK MART &bull; Encrypted Commerce &bull; Concierge Support
+                  </p>
+                  <p class="em-footer-copy" style="margin:0;color:#A8A29E;font-size:12px;line-height:1.6;">
+                    Automated logistics update from SVK MART Dispatch.
+                  </p>
+                  <p class="em-footer-copy" style="margin:8px 0 0;color:#A8A29E;font-size:11px;">
+                    &copy; 2026 SVK MART. All rights reserved.
+                  </p>
+                </td>
+              </tr>
+            </table>
 
-  <!-- CARD -->
-  <tr><td class="em-card em-pad" style="background-color:#FFFFFF;border:1px solid #E2E8F0;border-top:none;border-radius:0 0 20px 20px;padding:40px 48px">
-
-    <p class="em-body-text" style="color:#475569;font-size:15px;margin:0 0 6px">Hello, <strong class="em-value" style="color:#1E293B">{{user_name}}</strong></p>
-    <p class="em-body-text" style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 24px">There is an update on your order. Here are the latest shipping details:</p>
-
-    <!-- TRACKING DETAILS -->
-    <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:24px">
-      <tr><td class="em-row-bg" style="background:#F8FAFC;border-radius:12px;padding:20px 24px">
-        <table border="0" cellpadding="0" cellspacing="0" width="100%">
-          <tr><td style="padding:7px 0;width:42%"><span class="em-label" style="color:#64748B;font-size:13px">Order ID</span></td><td style="padding:7px 0"><span class="em-value" style="color:#1E293B;font-size:13px;font-family:monospace">#{{order_id}}</span></td></tr>
-          <tr><td style="padding:7px 0"><span class="em-label" style="color:#64748B;font-size:13px">Status</span></td><td style="padding:7px 0"><span class="em-value" style="color:#1E293B;font-size:13px">{{shipping_status}}</span></td></tr>
-          <tr><td style="padding:7px 0"><span class="em-label" style="color:#64748B;font-size:13px">Tracking #</span></td><td style="padding:7px 0"><span class="em-value" style="color:#1E293B;font-size:13px;font-family:monospace">{{tracking_number}}</span></td></tr>
-          <tr><td style="padding:7px 0"><span class="em-label" style="color:#64748B;font-size:13px">Est. Delivery</span></td><td style="padding:7px 0"><span class="em-value" style="color:#1E293B;font-size:13px">{{delivery_date}}</span></td></tr>
-          <tr><td style="padding:7px 0"><span class="em-label" style="color:#64748B;font-size:13px">Carrier</span></td><td style="padding:7px 0"><span class="em-value" style="color:#1E293B;font-size:13px">{{carrier_name}}</span></td></tr>
-        </table>
-      </td></tr>
-    </table>
-
-    <!-- CTA -->
-    <table border="0" cellpadding="0" cellspacing="0" width="100%">
-      <tr><td align="center">
-        <a href="{{tracking_url}}" target="_blank" class="em-btn" style="display:inline-block;background:linear-gradient(135deg,#0891B2 0%,#0D9488 100%);color:#FFFFFF;font-size:15px;font-weight:700;text-decoration:none;padding:15px 40px;border-radius:12px;text-align:center;box-shadow:0 4px 20px rgba(8,145,178,0.35)">
-          Track Shipment →
-        </a>
-      </td></tr>
-    </table>
-
-  </td></tr>
-
-  <!-- FOOTER -->
-  <tr><td align="center" style="padding:32px 0 8px">
-    <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:20px"><tr><td height="1" class="em-divider" style="background:linear-gradient(90deg,transparent,#CBD5E1,transparent);font-size:0;line-height:0">&nbsp;</td></tr></table>
-    <table border="0" cellpadding="0" cellspacing="0" style="margin-bottom:12px"><tr>
-      <td style="padding:0 12px;border-right:1px solid #E2E8F0"><a href="https://svkdthworld.shop" target="_blank" class="em-footer-link" style="color:#6366F1;font-size:13px;text-decoration:none">Website</a></td>
-      <td style="padding:0 12px;border-right:1px solid #E2E8F0"><a href="mailto:svkdthworld@gmail.com" class="em-footer-link" style="color:#6366F1;font-size:13px;text-decoration:none">Support</a></td>
-      <td style="padding:0 12px"><a href="https://svkdthworld.shop/privacy" target="_blank" class="em-footer-link" style="color:#6366F1;font-size:13px;text-decoration:none">Privacy</a></td>
-    </tr></table>
-    <p class="em-footer-text" style="color:#94A3B8;font-size:12px;margin:0 0 4px">SVK E-Commerce Pvt. Ltd. &bull; Enterprise Division</p>
-    <p class="em-footer-copy" style="color:#CBD5E1;font-size:11px;margin:0">&copy; 2026 SVK E-Commerce. All rights reserved.</p>
-  </td></tr>
-
-</table>
-</td></tr>
+          </td>
+        </tr>
+      </table>
+      <!--[if mso]></td></tr></table><![endif]-->
+    </td>
+  </tr>
 </table>
 </body>
 </html>

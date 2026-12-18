@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <radialGradient id="floorShadow_newsLetter" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.48"/>
+      <stop offset="55%" stop-color="#000000" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pedestalGrad_newsLetter" x1="14%" y1="8%" x2="86%" y2="94%">
+      <stop offset="0%" stop-color="#2A334D"/>
+      <stop offset="52%" stop-color="#151B2B"/>
+      <stop offset="100%" stop-color="#0A0D16"/>
+    </linearGradient>
+    <linearGradient id="glossTop_newsLetter" x1="20%" y1="0%" x2="65%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rimHighlight_newsLetter" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#F7D774" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.32"/>
+    </linearGradient>
+    <linearGradient id="goldMetal_newsLetter" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#FFF7D6"/>
+      <stop offset="45%" stop-color="#E7BF55"/>
+      <stop offset="100%" stop-color="#9A6B13"/>
+    </linearGradient>
+    <linearGradient id="ivoryGlass_newsLetter" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <clipPath id="stageClip_newsLetter">
+      <rect x="16" y="14" width="96" height="94" rx="26" ry="26"/>
+    </clipPath>
+  </defs>
+
+  <!-- Soft 3D ground shadow -->
+  <ellipse cx="64" cy="115" rx="44" ry="8.5" fill="url(#floorShadow_newsLetter)"/>
+
+  <!-- Back / Bottom 3D Extruded Depth Block -->
+  <rect x="16" y="21" width="96" height="94" rx="26" ry="26" fill="#05070E"/>
+
+  <!-- Main 3D Top Face -->
+  <rect x="16" y="14" width="96" height="94" rx="26" ry="26" fill="url(#pedestalGrad_newsLetter)"/>
+
+  <!-- Inner Upper Specular Gloss Overlay -->
+  <g clip-path="url(#stageClip_newsLetter)">
+    <path d="M10,12 C40,6 92,8 118,22 L118,52 C88,36 42,38 10,58 Z" fill="url(#glossTop_newsLetter)"/>
+    <ellipse cx="38" cy="24" rx="24" ry="10" fill="#FFFFFF" opacity="0.22" transform="rotate(-14 38 24)"/>
+  </g>
+
+  <!-- Chamfered Bevel Rim -->
+  <rect x="17" y="15" width="94" height="92" rx="25" ry="25" fill="none" stroke="url(#rimHighlight_newsLetter)" stroke-width="2"/>
+
+  <!-- Foreground 3D Object Content -->
+  
+    <!-- 3D Editorial Gold Megaphone / Spotlight -->
+    <g transform="translate(2,4)" opacity="0.34">
+      <path d="M36,56 L79,38 L79,86 L36,68 Z" fill="#000"/>
+    </g>
+    <rect x="44" y="68" width="10" height="20" rx="4" fill="url(#ivoryGlass_newsLetter)" transform="rotate(-14 49 78)"/>
+    <path d="M35,54 L80,35 L80,85 L35,66 Z" fill="url(#goldMetal_newsLetter)" stroke="#FFFDF2" stroke-width="1.6" stroke-linejoin="round"/>
+    <ellipse cx="80" cy="60" rx="6" ry="25" fill="#1E293B" stroke="#FFF4C2" stroke-width="2"/>
+    <!-- Radiating golden waves -->
+    <path d="M91,51 C96,55 96,65 91,69" fill="none" stroke="#FFE694" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M97,45 C105,52 105,68 97,75" fill="none" stroke="#DFB64B" stroke-width="2.8" stroke-linecap="round"/>
+  
+</svg>
