@@ -1,4 +1,4 @@
-﻿import { Request, Response, NextFunction } from "express";
+import { Request, Response, NextFunction } from "express";
 import { redisClient } from "../config/redis";
 
 // SECURITY: In-memory LRU fallback cache.
@@ -96,8 +96,15 @@ export const redisCache = (ttl: number = 30) => {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const rawUrl = req.originalUrl || req.url || "";
 
-    // Invalidate cache on mutations
+    // Invalidate cache on mutations (except high-frequency banner analytics events)
     if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
+      const lowerPath = rawUrl.split("?")[0].toLowerCase();
+      if (
+        lowerPath.includes("/banners/") &&
+        (lowerPath.endsWith("/impression") || lowerPath.endsWith("/click"))
+      ) {
+        return next();
+      }
       const cleanPath = rawUrl.replace(/^\/api\//, "").split("?")[0].split("/")[0];
       invalidateApiCache(cleanPath);
       return next();

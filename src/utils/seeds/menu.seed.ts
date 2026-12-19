@@ -62,7 +62,12 @@ const menusToSeed = [
   { name: 'Medicines', path: '/medicines', icon: 'medication', webIcon: 'bi-capsule', appIcon: 'medication' },
   { name: 'Pharmacy POS', path: '/pharmacy-pos', icon: 'point_of_sale', webIcon: 'bi-receipt-cutoff', appIcon: 'point_of_sale' },
   { name: 'Stock Approvals', path: '/stock-approvals', icon: 'fact_check', webIcon: 'bi-box-seam-fill', appIcon: 'fact_check' },
-  { name: 'Medicine Expiry', path: '/medicine-expiry', icon: 'running_with_errors', webIcon: 'bi-exclamation-octagon-fill', appIcon: 'running_with_errors' }
+  { name: 'Medicine Expiry', path: '/medicine-expiry', icon: 'running_with_errors', webIcon: 'bi-exclamation-octagon-fill', appIcon: 'running_with_errors' },
+  // Marketing — Dynamic Banner Management
+  { name: 'Banner Management', path: '/marketing/banners', icon: 'view_carousel', webIcon: 'bi-images', appIcon: 'view_carousel' },
+  { name: 'Create Banner', path: '/marketing/banners/create', icon: 'add_photo_alternate', webIcon: 'bi-plus-square-fill', appIcon: 'add_photo_alternate' },
+  { name: 'Banner Analytics', path: '/marketing/banners/analytics', icon: 'analytics', webIcon: 'bi-graph-up-arrow', appIcon: 'analytics' },
+  { name: 'Banner Settings', path: '/marketing/banners/settings', icon: 'tune', webIcon: 'bi-sliders2', appIcon: 'tune' }
 ];
 
 export async function seedMenus() {

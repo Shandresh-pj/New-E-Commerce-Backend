@@ -125,6 +125,15 @@ import {
   HealthcareStockApproval,
 }                                                      from "./entities/healthcare2.entity";
 
+// Dynamic Banner Management
+import {
+  Banner,
+  BannerCategory,
+  BannerAnalyticsEvent,
+  BannerAuditLog,
+  BannerSetting,
+}                                                      from "./entities/banner.entity";
+
 // ─────────────────────────────────────────────────────────────────────────────
 // ALL_ENTITIES — the authoritative list registered with TypeORM.
 // Add any new entity class here; database.ts will pick it up automatically.
@@ -261,6 +270,13 @@ export const ALL_ENTITIES = [
   MedicineSale,
   MedicineSaleItem,
   HealthcareStockApproval,
+
+  // Dynamic Banner Management
+  Banner,
+  BannerCategory,
+  BannerAnalyticsEvent,
+  BannerAuditLog,
+  BannerSetting,
 ] as const;
 
 /* ============================================================
