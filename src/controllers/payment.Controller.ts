@@ -29,6 +29,7 @@ import { Company } from "../entities/company";
 import { PaymentContext } from "../core/payment/PaymentContext";
 import { razorpayRateLimit } from "../middleware/razorpayRateLimit";
 import { EmailService, getFrontendUrl } from "../utils/sendEmailOtp";
+import { dispatchConfirmedOrderInvoice } from "../utils/email-invoice";
 import { UserType } from "../utils/Role-Access";
 import crypto from "crypto";
 
@@ -575,6 +576,10 @@ export class PaymentController {
         ).catch((e) => console.warn("[PaymentController] Payment receipt email skipped:", e?.message || e));
       }
 
+      dispatchConfirmedOrderInvoice(order.id).catch((e) =>
+        console.warn("[PaymentController] Confirmed invoice PDF dispatch skipped:", e?.message || e)
+      );
+
       return res.json({
         success: true,
         message: "Payment verified and recorded successfully",
@@ -662,6 +667,10 @@ export class PaymentController {
               `${getFrontendUrl()}/orders/${encodeURIComponent(String(order.id))}`
             ).catch((e) => console.warn("[PaymentController] Manual payment email skipped:", e?.message || e));
           }
+
+          dispatchConfirmedOrderInvoice(order.id).catch((e) =>
+            console.warn("[PaymentController] Confirmed manual invoice PDF dispatch skipped:", e?.message || e)
+          );
         }
       }
 

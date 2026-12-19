@@ -2,6 +2,7 @@ import PDFDocument from "pdfkit";
 import fs from "fs";
 import path from "path";
 import { generateQRBuffer } from "./qr";
+import { getPublicInvoicePdfUrl } from "./sendEmailOtp";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TYPES
@@ -314,16 +315,18 @@ export const generateInvoicePDF = async (
   if (["PAID", "COMPLETED", "SUCCESS"].includes(statusStr)) pillColors = t.pillPaid;
   if (["FAILED", "DECLINED", "REJECTED"].includes(statusStr))  pillColors = t.pillFailed;
 
-  // ── QR CODE (PNG Buffer) ─────────────────────────────────────────────────
+  // ── QR CODE (PNG Buffer — encodes signed public verification/PDF URL) ────
   let qrBuf: Buffer;
   try {
-    const qrPayload = JSON.stringify({
-      inv: invoiceNo,
-      id:  order.id,
-      co:  companyName,
-      tot: grandTotal.toFixed(2),
-      st:  statusStr,
-    });
+    const qrPayload =
+      order.id !== undefined && order.id !== null && String(order.id).trim() !== ""
+        ? getPublicInvoicePdfUrl(order.id, invoiceNo)
+        : JSON.stringify({
+            inv: invoiceNo,
+            co: companyName,
+            tot: grandTotal.toFixed(2),
+            st: statusStr,
+          });
     qrBuf = await generateQRBuffer(qrPayload);
   } catch (qrErr) {
     console.warn("[generateInvoicePDF] QR generation fallback:", qrErr);
@@ -1287,12 +1290,14 @@ export const generateInvoicePDF = async (
 
       Y += 140;
 
-      // ── SECTION 5: NOTES & AUTHORISED SIGNATORY ──
-      if (Y + 76 > PH - 56) {
+      // ── SECTION 5: NOTES & AUTHORISED SIGNATORY (anchored near bottom for balanced page fill) ──
+      if (Y + 86 > PH - 56) {
         doc.addPage();
         doc.rect(0, 0, PW, PH).fill(pageBg);
         roundedRect(doc, cardX, 24, cardW, PH - 80, 12, "#FFFFFF", borderCol);
         Y = 42;
+      } else {
+        Y = Math.max(Y, PH - 146);
       }
 
       hRule(doc, Y, "#E5DEC9", true, ML, PW - MR);

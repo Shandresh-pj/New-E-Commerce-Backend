@@ -197,11 +197,11 @@
                 <td class="em-stack-tight" style="vertical-align:top;padding-bottom:10px;">
                   <span class="em-muted" style="display:block;font-size:10px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;margin-bottom:4px;">Billed To</span>
                   <strong class="em-strong" style="display:block;font-size:15px;">{{customer_name}}</strong>
-                  <span class="em-muted" style="display:block;font-size:12px;margin-top:2px;">{{customer_email}}</span>
+                  <span class="em-muted" style="display:block;font-size:12px;margin-top:2px;word-break:break-all;">{{customer_email}}</span>
                 </td>
                 <td align="right" class="em-stack-tight" style="vertical-align:top;">
                   <span class="em-muted" style="display:block;font-size:10px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;margin-bottom:4px;">Statement No.</span>
-                  <strong class="em-strong" style="display:block;font-size:14px;font-family:'SFMono-Regular',Consolas,monospace;">#{{invoice_id}}</strong>
+                  <strong class="em-strong" style="display:block;font-size:13px;font-family:'SFMono-Regular',Consolas,monospace;word-break:break-all;">#{{invoice_id}}</strong>
                   <span class="em-muted" style="display:block;font-size:12px;margin-top:3px;">Issued: {{invoice_date}}</span>
                   <span class="em-muted" style="display:block;font-size:12px;">Due: {{due_date}}</span>
                 </td>
@@ -223,20 +223,20 @@
               </tr>
               <tr>
                 <td class="em-strong" style="padding:15px 16px;font-size:14px;font-weight:600;border-bottom:1px solid #EAE5D8;">{{item_1_name}}</td>
-                <td align="center" class="em-body" style="padding:15px 10px;font-size:14px;border-bottom:1px solid #EAE5D8;font-variant-numeric:tabular-nums;">{{item_1_qty}}</td>
-                <td align="right" class="em-strong" style="padding:15px 16px;font-size:14px;font-weight:700;border-bottom:1px solid #EAE5D8;font-variant-numeric:tabular-nums;">&#8377;{{item_1_amount}}</td>
+                <td align="center" class="em-body" style="padding:15px 10px;font-size:14px;border-bottom:1px solid #EAE5D8;font-variant-numeric:tabular-nums;white-space:nowrap;">{{item_1_qty}}</td>
+                <td align="right" class="em-strong" style="padding:15px 16px;font-size:14px;font-weight:700;border-bottom:1px solid #EAE5D8;font-variant-numeric:tabular-nums;white-space:nowrap;">&#8377;{{item_1_amount}}</td>
               </tr>
               <tr>
                 <td colspan="2" align="right" class="em-muted" style="padding:12px 12px 6px;font-size:13px;">Subtotal</td>
-                <td align="right" class="em-body" style="padding:12px 16px 6px;font-size:13px;font-variant-numeric:tabular-nums;">&#8377;{{subtotal}}</td>
+                <td align="right" class="em-body" style="padding:12px 16px 6px;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;">&#8377;{{subtotal}}</td>
               </tr>
               <tr>
                 <td colspan="2" align="right" class="em-muted" style="padding:4px 12px 12px;font-size:13px;">GST / Tax ({{tax_rate}}%)</td>
-                <td align="right" class="em-body" style="padding:4px 16px 12px;font-size:13px;font-variant-numeric:tabular-nums;">&#8377;{{tax_amount}}</td>
+                <td align="right" class="em-body" style="padding:4px 16px 12px;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;">&#8377;{{tax_amount}}</td>
               </tr>
               <tr class="em-vault" style="background-color:#FAF7F0;">
-                <td colspan="2" align="right" class="em-strong" style="padding:14px 12px;font-size:14px;font-weight:800;border-top:1px solid #E5DEC9;">Total Due</td>
-                <td align="right" class="em-vault-code" style="padding:14px 16px;font-size:18px;font-weight:900;border-top:1px solid #E5DEC9;font-variant-numeric:tabular-nums;">&#8377;{{total_amount}}</td>
+                <td colspan="2" align="right" class="em-strong" style="padding:14px 12px;font-size:14px;font-weight:800;border-top:1px solid #E5DEC9;">Total Amount</td>
+                <td align="right" class="em-vault-code" style="padding:14px 16px;font-size:18px;font-weight:900;border-top:1px solid #E5DEC9;font-variant-numeric:tabular-nums;white-space:nowrap;">&#8377;{{total_amount}}</td>
               </tr>
             </table>
           </td>

@@ -36,7 +36,7 @@ import { TenantService } from "../middleware/tenantFilter.middleware";
 import { ProductStatus } from "../dto/products.dto";
 
 import { generateQR } from "../utils/qr";
-import { sendInvoiceEmail } from "../utils/email-invoice";
+import { dispatchConfirmedOrderInvoice, isPaymentConfirmed } from "../utils/email-invoice";
 import {
   EmailService,
   getFrontendUrl,
@@ -395,88 +395,19 @@ export class OrderController {
         fullOrder = order;
       }
 
-      // PDF & Email side effects wrapped safely post-commit
+      // PDF & Email side effects: only generate & send Tax Invoice when order & payment are confirmed
       try {
-        if (fullOrder) {
-          // Retrieve customer details exclusively BEFORE generating PDF so PDF and email match 1:1
-          let customerEmail = fullOrder.user?.email || req.body.customer_email || req.body.email;
-          let customerName = fullOrder.user?.name || req.body.customer_name || "";
-          let customerPhone = (fullOrder.user as any)?.mobilenumber || (fullOrder.user as any)?.phone || req.body.customer_phone || req.body.phone || "N/A";
-
-          if ((!customerEmail || !customerName) && fullOrder.user_id) {
-            const customerObj = await userRepo.findOne({
-              where: { id: fullOrder.user_id },
-              select: { email: true, name: true, mobilenumber: true }
-            });
-            if (customerObj) {
-              customerEmail = customerEmail || customerObj.email;
-              customerName = customerName || customerObj.name || "";
-              customerPhone = customerPhone !== "N/A" ? customerPhone : (customerObj.mobilenumber || "N/A");
-            }
-          }
-
-          const resolvedCustomerName = customerName.trim() || (customerEmail ? customerEmail.split("@")[0] : "Valued Customer");
-          const orderForPdf: any = {
-            ...fullOrder,
-            user: {
-              ...(fullOrder.user || {}),
-              name: resolvedCustomerName,
-              email: customerEmail || fullOrder.user?.email || "N/A",
-              mobilenumber: customerPhone,
-            },
-          };
-
-          const filePath = await generateInvoicePDF(orderForPdf, company, { currency: "Rs.", taxRate: 0 });
-
-          if (customerEmail) {
-            const invoiceDownloadUrl = getPublicInvoicePdfUrl(fullOrder.id, safeInvoiceNo);
-            const orderItems = Array.isArray(fullOrder.items) ? fullOrder.items : [];
-            const firstItem = orderItems[0];
-            const firstItemName = firstItem?.product?.name
-              ? (orderItems.length > 1 ? `${firstItem.product.name} (+${orderItems.length - 1} more)` : firstItem.product.name)
-              : `Order #${safeInvoiceNo}`;
-            const totalQty = orderItems.reduce((sum, it) => sum + Number(it.quantity || 0), 0) || 1;
-            const createdDate = fullOrder.created_at ? new Date(fullOrder.created_at) : new Date();
-            const dueDate = new Date(createdDate.getTime() + 30 * 24 * 60 * 60 * 1000);
-            const deliveryEst = new Date(createdDate.getTime() + 5 * 24 * 60 * 60 * 1000);
-            const fmtDate = (d: Date) => d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-            const rawTotalNum = Number(fullOrder.total || total || 0);
-            const formattedOrderTotal = rawTotalNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-            await sendInvoiceEmail(
-              customerEmail,
-              filePath,
-              safeInvoiceNo,
-              resolvedCustomerName,
-              rawTotalNum,
-              invoiceDownloadUrl,
-              {
-                orderId: fullOrder.id,
-                invoiceDate: fmtDate(createdDate),
-                dueDate: fmtDate(dueDate),
-                itemName: firstItemName,
-                itemQty: totalQty,
-                itemAmount: fullOrder.subtotal || rawTotalNum,
-                subtotal: fullOrder.subtotal || rawTotalNum,
-                taxRate: 0,
-                taxAmount: 0,
-              }
-            );
-
-            EmailService.sendOrderConfirmation(
-              customerEmail,
-              resolvedCustomerName,
-              String(safeInvoiceNo || fullOrder.id),
-              totalQty,
-              formattedOrderTotal,
-              fmtDate(deliveryEst),
-              `${getFrontendUrl()}/orders/${encodeURIComponent(String(fullOrder.id))}`
-            ).catch((mailErr) => {
-              console.error("[Order Email] Order confirmation failed non-critically:", mailErr?.message || mailErr);
-            });
-          } else {
-            console.log(`[Order Email] No customer email provided for order #${order.id}. Invoice email skipped.`);
-          }
+        if (fullOrder && isPaymentConfirmed(fullOrder.payment_status)) {
+          await dispatchConfirmedOrderInvoice(fullOrder.id, {
+            email: req.body.customer_email || req.body.email,
+            name: req.body.customer_name,
+            phone: req.body.customer_phone || req.body.phone,
+            company,
+          });
+        } else if (fullOrder) {
+          console.log(
+            `[Order Email] Order #${fullOrder.id} payment status is ${fullOrder.payment_status || "PENDING"} — invoice PDF deferred until payment is confirmed.`
+          );
         }
       } catch (postCommitErr) {
         console.error("Post-commit invoice PDF/Email generation failed non-critically:", postCommitErr);
