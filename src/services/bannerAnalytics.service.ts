@@ -5,6 +5,7 @@ import {
   BannerEventType,
   BannerStatus,
 } from "../entities/banner.entity";
+import { parseUtcDate } from "../validators/banner.validator";
 
 const IMPRESSION_DEDUP_MS = 5 * 60 * 1000; // 5 minutes per session/banner
 const CLICK_DEDUP_MS = 5 * 1000; // 5 seconds per session/banner
@@ -94,8 +95,10 @@ export class BannerAnalyticsService {
     }
 
     const evQb = this.eventRepo.createQueryBuilder("e");
-    if (startDate) evQb.andWhere("e.created_at >= :start", { start: new Date(startDate) });
-    if (endDate) evQb.andWhere("e.created_at <= :end", { end: new Date(endDate) });
+    const parsedStart = parseUtcDate(startDate);
+    const parsedEnd = parseUtcDate(endDate);
+    if (parsedStart) evQb.andWhere("e.created_at >= :start", { start: parsedStart });
+    if (parsedEnd) evQb.andWhere("e.created_at <= :end", { end: parsedEnd });
 
     const totalsRaw = await evQb
       .clone()
@@ -259,8 +262,10 @@ export class BannerAnalyticsService {
       .createQueryBuilder("e")
       .where("e.banner_id = :bannerId", { bannerId });
 
-    if (startDate) qb.andWhere("e.created_at >= :start", { start: new Date(startDate) });
-    if (endDate) qb.andWhere("e.created_at <= :end", { end: new Date(endDate) });
+    const parsedStart = parseUtcDate(startDate);
+    const parsedEnd = parseUtcDate(endDate);
+    if (parsedStart) qb.andWhere("e.created_at >= :start", { start: parsedStart });
+    if (parsedEnd) qb.andWhere("e.created_at <= :end", { end: parsedEnd });
 
     const events = await qb.getMany();
     let impressions = 0;

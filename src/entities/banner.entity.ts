@@ -192,6 +192,7 @@ export class BannerCategory {
 @Index("IDX_banner_analytics_type", ["event_type"])
 @Index("IDX_banner_analytics_platform", ["platform"])
 @Index("IDX_banner_analytics_created", ["created_at"])
+@Index("IDX_banner_analytics_category", ["category_id"])
 @Index("IDX_banner_analytics_dedup", ["banner_id", "event_type", "session_id", "created_at"])
 export class BannerAnalyticsEvent {
   @PrimaryGeneratedColumn()

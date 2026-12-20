@@ -154,6 +154,13 @@ export class BannerService {
             { statusCode: 400 }
           );
         }
+        const inactiveCat = found.find((cat) => !cat.status);
+        if (inactiveCat) {
+          throw Object.assign(
+            new Error(`Linked category '${inactiveCat.name}' is inactive and cannot be linked.`),
+            { statusCode: 400 }
+          );
+        }
       }
     }
 
@@ -301,15 +308,7 @@ export class BannerService {
   // Admin CRUD (Transactional)
   // ---------------------------------------------------------------------------
   async create(payload: any, actor: AuditActor): Promise<Banner> {
-    const validation = validateBannerPayload(payload, false);
-    if (!validation.valid) {
-      throw Object.assign(new Error(validation.errors.join(" ")), {
-        statusCode: 400,
-        errors: validation.errors,
-      });
-    }
-
-    // Auto-derive redirect_target_id when redirecting to category/subcategory
+    // Auto-derive redirect_target_id before validation when redirecting to category/subcategory
     const redirectType: BannerRedirectType =
       payload.redirect_type || BannerRedirectType.INTERNAL_PAGE;
     let redirectTargetId = payload.redirect_target_id ? Number(payload.redirect_target_id) : null;
@@ -318,6 +317,17 @@ export class BannerService {
     }
     if (redirectType === BannerRedirectType.SUBCATEGORY && !redirectTargetId && payload.subcategory_id) {
       redirectTargetId = Number(payload.subcategory_id);
+    }
+
+    const validation = validateBannerPayload(
+      { ...payload, redirect_type: redirectType, redirect_target_id: redirectTargetId },
+      false
+    );
+    if (!validation.valid) {
+      throw Object.assign(new Error(validation.errors.join(" ")), {
+        statusCode: 400,
+        errors: validation.errors,
+      });
     }
 
     await this.validateReferences({
@@ -417,22 +427,6 @@ export class BannerService {
       throw Object.assign(new Error("Banner not found."), { statusCode: 404 });
     }
 
-    const validation = validateBannerPayload(
-      {
-        ...existing,
-        ...payload,
-        start_date: payload.start_date !== undefined ? payload.start_date : existing.start_date,
-        end_date: payload.end_date !== undefined ? payload.end_date : existing.end_date,
-      },
-      true
-    );
-    if (!validation.valid) {
-      throw Object.assign(new Error(validation.errors.join(" ")), {
-        statusCode: 400,
-        errors: validation.errors,
-      });
-    }
-
     const primaryCatId =
       payload.primary_category_id !== undefined
         ? payload.primary_category_id
@@ -446,18 +440,43 @@ export class BannerService {
           : null
         : existing.subcategory_id;
     const redirectType = (payload.redirect_type ?? existing.redirect_type) as BannerRedirectType;
-    const redirectTargetId =
+    let redirectTargetId =
       payload.redirect_target_id !== undefined
         ? payload.redirect_target_id
           ? Number(payload.redirect_target_id)
           : null
         : existing.redirect_target_id;
+    if (redirectType === BannerRedirectType.CATEGORY && !redirectTargetId && primaryCatId) {
+      redirectTargetId = primaryCatId;
+    }
+    if (redirectType === BannerRedirectType.SUBCATEGORY && !redirectTargetId && subCatId) {
+      redirectTargetId = subCatId;
+    }
     const redirectUrl =
       payload.redirect_url !== undefined
         ? payload.redirect_url
           ? String(payload.redirect_url).trim()
           : null
         : existing.redirect_url;
+
+    const validation = validateBannerPayload(
+      {
+        ...existing,
+        ...payload,
+        redirect_type: redirectType,
+        redirect_target_id: redirectTargetId,
+        redirect_url: redirectUrl,
+        start_date: payload.start_date !== undefined ? payload.start_date : existing.start_date,
+        end_date: payload.end_date !== undefined ? payload.end_date : existing.end_date,
+      },
+      true
+    );
+    if (!validation.valid) {
+      throw Object.assign(new Error(validation.errors.join(" ")), {
+        statusCode: 400,
+        errors: validation.errors,
+      });
+    }
 
     await this.validateReferences({
       primary_category_id: primaryCatId,
@@ -476,7 +495,7 @@ export class BannerService {
     const manuallyDeactivated =
       payload.status === BannerStatus.INACTIVE
         ? true
-        : payload.status === BannerStatus.ACTIVE
+        : payload.status === BannerStatus.ACTIVE || payload.status === BannerStatus.SCHEDULED
         ? false
         : existing.manually_deactivated;
 
@@ -674,11 +693,13 @@ export class BannerService {
       );
     }
 
-    if (filters.start_date) {
-      qb.andWhere("b.start_date >= :sDate", { sDate: new Date(filters.start_date) });
+    const parsedStartDate = parseUtcDate(filters.start_date);
+    if (parsedStartDate) {
+      qb.andWhere("b.start_date >= :sDate", { sDate: parsedStartDate });
     }
-    if (filters.end_date) {
-      qb.andWhere("b.end_date <= :eDate", { eDate: new Date(filters.end_date) });
+    const parsedEndDate = parseUtcDate(filters.end_date);
+    if (parsedEndDate) {
+      qb.andWhere("b.end_date <= :eDate", { eDate: parsedEndDate });
     }
 
     const sortMap: Record<string, string> = {
@@ -735,9 +756,12 @@ export class BannerService {
       .andWhere("(b.end_date IS NULL OR b.end_date >= :now)", { now });
 
     if (categoryId) {
-      qb.andWhere("(b.primary_category_id = :catId OR b.subcategory_id = :catId)", {
-        catId: Number(categoryId),
-      });
+      qb.andWhere(
+        `(b.primary_category_id = :catId OR b.subcategory_id = :catId OR EXISTS (
+          SELECT 1 FROM banner_categories bc WHERE bc.banner_id = b.id AND bc.category_id = :catId
+        ))`,
+        { catId: Number(categoryId) }
+      );
     }
 
     qb.orderBy("b.display_order", "ASC").addOrderBy("b.created_at", "DESC");
