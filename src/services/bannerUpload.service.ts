@@ -1,23 +1,24 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
-import sharp from "sharp";
+import sharp, { OutputInfo } from "sharp";
 import multer, { FileFilterCallback } from "multer";
 import { Request } from "express";
+import { getUploadSubdir, buildPublicMediaUrl } from "../config/storage";
 
 const ALLOWED_BANNER_MIMES: Record<string, string[]> = {
   "image/jpeg": [".jpg", ".jpeg"],
   "image/jpg": [".jpg", ".jpeg"],
+  "image/pjpeg": [".jpg", ".jpeg"],
   "image/png": [".png"],
+  "image/x-png": [".png"],
   "image/webp": [".webp"],
   "image/avif": [".avif"],
 };
 
 const DEFAULT_MAX_FILE_SIZE_MB = 5;
 
-const BANNER_UPLOAD_DIR = path.resolve(
-  path.join(process.cwd(), "uploads", "images", "banners")
-);
+const BANNER_UPLOAD_DIR = path.resolve(getUploadSubdir("images", "banners"));
 
 function ensureDir(): void {
   if (!fs.existsSync(BANNER_UPLOAD_DIR)) {
@@ -95,20 +96,32 @@ export class BannerUploadService {
       throw Object.assign(new Error("Invalid upload destination path."), { statusCode: 400 });
     }
 
-    const optimized = await sharp(file.buffer)
-      .rotate()
-      .resize({
-        width: target.width,
-        height: target.height,
-        fit: "inside",
-        withoutEnlargement: true,
-      })
-      .webp({ quality: 82 })
-      .toFile(outputPath);
+    let optimized: OutputInfo;
+    try {
+      optimized = await sharp(file.buffer)
+        .rotate()
+        .resize({
+          width: target.width,
+          height: target.height,
+          fit: "inside",
+          withoutEnlargement: true,
+        })
+        .webp({ quality: 82 })
+        .toFile(outputPath);
+    } catch (err: any) {
+      try {
+        if (fs.existsSync(outputPath)) fs.unlinkSync(outputPath);
+      } catch {
+        // ignore cleanup errors
+      }
+      throw Object.assign(
+        new Error(`Invalid or corrupted image file: ${err?.message || "unable to decode image."}`),
+        { statusCode: 400 }
+      );
+    }
 
-    const cdnBase = (process.env.BANNER_CDN_BASE_URL || "").replace(/\/+$/, "");
     const relativeUrl = `/uploads/images/banners/${filename}`;
-    const finalUrl = cdnBase ? `${cdnBase}${relativeUrl}` : relativeUrl;
+    const finalUrl = buildPublicMediaUrl(relativeUrl);
 
     return {
       variant,

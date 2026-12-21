@@ -5,7 +5,7 @@ import * as crypto from "crypto";
 ========================================== */
 
 export const generateOTP = (): string =>
-  Math.floor(100000 + Math.random() * 900000).toString();
+  crypto.randomInt(100000, 1000000).toString();
 
 /* ==========================================
    RANDOM STRING
@@ -47,7 +47,7 @@ export const generatePassword = (
   let password = "";
 
   for (let i = 0; i < length; i++) {
-    password += chars.charAt(Math.floor(Math.random() * chars.length));
+    password += chars.charAt(crypto.randomInt(0, chars.length));
   }
 
   return password;

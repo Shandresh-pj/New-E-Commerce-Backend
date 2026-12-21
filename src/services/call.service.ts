@@ -1,4 +1,5 @@
 import dataSource from "../config/database";
+import crypto from "crypto";
 import { CallSession, CallType, CallStatus } from "../entities/call_session.entity";
 import { CallParticipant, CallParticipantStatus } from "../entities/call_participant.entity";
 import { User } from "../entities/user";
@@ -18,7 +19,7 @@ export class CallService {
     conversation_id?: number;
     invited_user_ids?: number[];
   }) {
-    const meetingCode = `MEET-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    const meetingCode = `MEET-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
 
     const session = this.sessionRepo.create({
       meeting_code: meetingCode,

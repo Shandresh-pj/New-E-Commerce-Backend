@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import { generateQRBuffer } from "./qr";
 import { getPublicInvoicePdfUrl } from "./sendEmailOtp";
+import { getUploadSubdir } from "../config/storage";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TYPES
@@ -334,8 +335,7 @@ export const generateInvoicePDF = async (
   }
 
   // ── FILE PATH ─────────────────────────────────────────────────────────────
-  const invoiceDir = path.join(__dirname, "../../uploads/invoices");
-  if (!fs.existsSync(invoiceDir)) fs.mkdirSync(invoiceDir, { recursive: true });
+  const invoiceDir = getUploadSubdir("invoices");
   const filePath = path.join(invoiceDir, `${safeFileName}.pdf`);
 
   // ── CREATE DOCUMENT ───────────────────────────────────────────────────────

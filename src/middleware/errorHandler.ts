@@ -101,10 +101,20 @@ const errorHandler = (
   /* ── UPLOAD & JSON PARSE ERRORS ─────────────────────────────────────── */
   if (error.name === "MulterError") {
     statusCode = error.code === "LIMIT_FILE_SIZE" ? 413 : 400;
-    message = error.message || "File upload error";
+    if (error.code === "LIMIT_FILE_SIZE") {
+      message = "Uploaded file exceeds the maximum allowed size.";
+    } else if (error.code === "LIMIT_FILE_COUNT") {
+      message = "Too many files uploaded in a single request.";
+    } else if (error.code === "LIMIT_UNEXPECTED_FILE") {
+      message = `Unexpected upload field: ${(error as any).field || "unknown"}`;
+    } else {
+      message = error.message || "File upload error";
+    }
   } else if (
     error.message?.startsWith("File type not allowed:") ||
-    error.message?.startsWith("File extension does not match its type")
+    error.message?.startsWith("File extension does not match its type") ||
+    error.message?.startsWith("Unsupported image format") ||
+    error.message?.startsWith("Only CSV files")
   ) {
     statusCode = 400;
     message = error.message || "File upload error";
