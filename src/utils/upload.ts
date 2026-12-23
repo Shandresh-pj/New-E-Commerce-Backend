@@ -2,9 +2,22 @@ import multer, { FileFilterCallback } from "multer";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
-import sharp from "sharp";
 import { Request } from "express";
 import { UPLOADS_ROOT } from "../config/storage";
+
+let cachedSharp: any | null | undefined;
+function getSharp(): any | null {
+  if (cachedSharp !== undefined) return cachedSharp;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const mod = require("sharp");
+    const fn = typeof mod === "function" ? mod : mod?.default;
+    cachedSharp = typeof fn === "function" ? fn : null;
+  } catch {
+    cachedSharp = null;
+  }
+  return cachedSharp;
+}
 
 // =============================================================================
 // SECURITY-HARDENED FILE UPLOAD
@@ -171,6 +184,11 @@ export function isExtensionAllowedForMime(filename: string, mimetype: string): b
 const COMPRESSIBLE_IMAGE_FORMATS = new Set([".jpg", ".jpeg", ".png", ".webp", ".avif"]);
 
 export const compressImage = async (filePath: string): Promise<void> => {
+  const sharp = getSharp();
+  if (!sharp) {
+    return;
+  }
+
   const ext = path.extname(filePath).toLowerCase();
 
   // Preserve animated GIFs, BMP, TIFF, etc. as-is so bytes always match extension

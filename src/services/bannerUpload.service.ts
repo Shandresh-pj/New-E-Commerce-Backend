@@ -1,10 +1,24 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
-import sharp, { OutputInfo } from "sharp";
+import type { OutputInfo } from "sharp";
 import multer, { FileFilterCallback } from "multer";
 import { Request } from "express";
 import { getUploadSubdir, buildPublicMediaUrl } from "../config/storage";
+
+let cachedSharp: any | null | undefined;
+function getSharp(): any | null {
+  if (cachedSharp !== undefined) return cachedSharp;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const mod = require("sharp");
+    const fn = typeof mod === "function" ? mod : mod?.default;
+    cachedSharp = typeof fn === "function" ? fn : null;
+  } catch {
+    cachedSharp = null;
+  }
+  return cachedSharp;
+}
 
 const ALLOWED_BANNER_MIMES: Record<string, string[]> = {
   "image/jpeg": [".jpg", ".jpeg"],
@@ -94,6 +108,28 @@ export class BannerUploadService {
     // Path traversal defense
     if (!outputPath.startsWith(BANNER_UPLOAD_DIR + path.sep)) {
       throw Object.assign(new Error("Invalid upload destination path."), { statusCode: 400 });
+    }
+
+    const sharp = getSharp();
+    if (!sharp) {
+      const fallbackExt = path.extname(file.originalname || "").toLowerCase() || ".bin";
+      const fallbackFilename = `banner-${variant}-${uniqueId}${fallbackExt}`;
+      const fallbackPath = path.resolve(path.join(BANNER_UPLOAD_DIR, fallbackFilename));
+      if (!fallbackPath.startsWith(BANNER_UPLOAD_DIR + path.sep)) {
+        throw Object.assign(new Error("Invalid upload destination path."), { statusCode: 400 });
+      }
+      await fs.promises.writeFile(fallbackPath, file.buffer);
+      const relUrl = `/uploads/images/banners/${fallbackFilename}`;
+      return {
+        variant,
+        url: buildPublicMediaUrl(relUrl),
+        filename: fallbackFilename,
+        width: target.width,
+        height: target.height,
+        sizeBytes: file.buffer.length,
+        format: fallbackExt.replace(/^\./, ""),
+        originalName: path.basename(file.originalname || fallbackFilename),
+      };
     }
 
     let optimized: OutputInfo;
