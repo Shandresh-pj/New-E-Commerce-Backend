@@ -236,7 +236,7 @@ async function startServer() {
     server.listen(port, host, () => {
       console.log("[Server] Started successfully");
       console.log(`   URL:     http://localhost:${port}`);
-      console.log(`   Swagger: http://localhost:${port}/pjsv`);
+      console.log(`   Swagger: http://localhost:${port}/api/v1/pjsv`);
       console.log(`   Health:  http://localhost:${port}/health`);
       console.log(`   Env:     ${process.env.NODE_ENV || "development"}`);
 

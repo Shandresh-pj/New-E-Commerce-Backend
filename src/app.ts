@@ -274,10 +274,10 @@ import { redisCache } from "./middleware/redisCache";
 // =============================================================================
 // Swagger only in non-production (do not expose API docs publicly)
 if (process.env.NODE_ENV !== "production") {
-  app.use(["/pjsv"], swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+  app.use(["/api/v1/pjsv"], swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 } else {
   // In production: serve Swagger only for internal IPs or with a token
-  app.use(["/pjsv"], (req: Request, res: Response, next: NextFunction) => {
+  app.use(["/api/v1/pjsv"], (req: Request, res: Response, next: NextFunction) => {
     const swaggerToken = process.env.SWAGGER_ACCESS_TOKEN;
     const providedToken = req.query.token || req.headers["x-swagger-token"];
     // Allow if no token configured (backward compat) or token matches

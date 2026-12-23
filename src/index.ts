@@ -24,8 +24,8 @@ const openApiSpec = {
   ...baseSpec,
   servers: [
     {
-      url: "/",
-      description: "Current server",
+      // url: "/",
+      description: "Live Server",
     },
     ...(baseSpec.servers || []),
   ],
@@ -162,7 +162,7 @@ const swaggerHtml = `<!DOCTYPE html>
     <script>
       window.onload = function () {
         SwaggerUIBundle({
-          url: "/pjsv/openapi.json",
+          url: "/api/v1/pjsv/openapi.json",
           dom_id: "#swagger-ui",
           deepLinking: true,
         });
@@ -175,16 +175,16 @@ app.get("/", (req, res) => {
   res.json({
     success: true,
     message: "SVK E-Commerce API running on Cloudflare Workers",
-    docs: "/pjsv",
+    docs: "/api/v1/pjsv",
     health: "/api/health",
   });
 });
 
-app.get("/pjsv/openapi.json", swaggerBasicAuth, (req, res) => {
+app.get("/api/v1/pjsv/openapi.json", swaggerBasicAuth, (req, res) => {
   res.json(openApiSpec);
 });
 
-app.get(["/pjsv", "/pjsv/"], swaggerBasicAuth, (req, res) => {
+app.get(["/api/v1/pjsv", "/api/v1/pjsv/"], swaggerBasicAuth, (req, res) => {
   res.type("html").send(swaggerHtml);
 });
 
