@@ -14,6 +14,14 @@ export interface RefreshPayload {
   roleId?:    number;
 }
 
+function getRefreshSecret(): string {
+  const secret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET;
+  if (!secret || secret.trim().length === 0) {
+    throw new Error("JWT_REFRESH_SECRET (or JWT_SECRET) must be configured.");
+  }
+  return secret;
+}
+
 export async function generateRefreshToken(
   payload: Omit<RefreshPayload, "tokenId">
 ): Promise<string> {
@@ -22,8 +30,8 @@ export async function generateRefreshToken(
 
   const token = jwt.sign(
     { ...payload, tokenId, type: "refresh" },
-    process.env.JWT_SECRET!,
-    { expiresIn: "7d" }
+    getRefreshSecret(),
+    { expiresIn: "7d", algorithm: "HS256" }
   );
 
   // Store in Redis if available (gracefully skip if Redis is down)
@@ -52,7 +60,9 @@ export async function verifyRefreshToken(
 ): Promise<RefreshPayload | null> {
 
   try {
-    const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
+    const decoded: any = jwt.verify(token, getRefreshSecret(), {
+      algorithms: ["HS256"],
+    });
 
     if (decoded.type !== "refresh") return null;
 

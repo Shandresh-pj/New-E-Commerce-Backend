@@ -418,16 +418,15 @@ export class PaymentController {
       }
 
       const isHexSignature = typeof razorpay_signature === "string" && /^[A-Fa-f0-9]{64}$/.test(razorpay_signature);
-      const isSimSignature = typeof razorpay_signature === "string" && /^sig_verified_[A-Za-z0-9_]+$/.test(razorpay_signature);
 
-      // Basic format guards — allow standard Razorpay IDs and simulated IDs
+      // Strict format guards — allow genuine Razorpay IDs and 64-char hex HMAC signatures only
       if (
         typeof razorpay_payment_id !== "string" ||
         typeof razorpay_order_id !== "string" ||
         typeof razorpay_signature !== "string" ||
-        !/^pay_[A-Za-z0-9_]+$/.test(razorpay_payment_id) ||
-        !/^order_[A-Za-z0-9_]+$/.test(razorpay_order_id) ||
-        (!isHexSignature && !isSimSignature)
+        !/^pay_[A-Za-z0-9]+$/.test(razorpay_payment_id) ||
+        !/^order_[A-Za-z0-9]+$/.test(razorpay_order_id) ||
+        !isHexSignature
       ) {
         await auditLog(
           "RAZORPAY_VERIFY_INVALID_FORMAT",
@@ -485,20 +484,16 @@ export class PaymentController {
         ? await companyRepo.findOne({ where: { id: order.company_id } })
         : null;
       const secret = company?.razorpay_key_secret || process.env.RAZORPAY_KEY_SECRET || "";
-      const isSimulatedOrder = razorpay_order_id.startsWith("order_sim_");
+      if (!secret) {
+        return res.status(503).json({
+          success: false,
+          message: "Payment verification secret is not configured",
+        });
+      }
 
       // ── 5. Timing-safe HMAC signature verification ───────────────────────
-      let isSignatureValid = false;
-      if (secret && !isSimulatedOrder) {
-        if (isHexSignature) {
-          const messageToSign = `${razorpay_order_id}|${razorpay_payment_id}`;
-          isSignatureValid = verifyHmacSignature(secret, messageToSign, razorpay_signature);
-        }
-      } else if (isSimulatedOrder && isSimSignature) {
-        isSignatureValid = true;
-      } else if (!secret && isHexSignature) {
-        isSignatureValid = verifyHmacSignature("simulated_secret", `${razorpay_order_id}|${razorpay_payment_id}`, razorpay_signature);
-      }
+      const messageToSign = `${razorpay_order_id}|${razorpay_payment_id}`;
+      const isSignatureValid = verifyHmacSignature(secret, messageToSign, razorpay_signature);
 
       if (!isSignatureValid) {
         console.warn(
@@ -540,7 +535,6 @@ export class PaymentController {
         payment_metadata: {
           razorpay_order_id,
           razorpay_payment_id,
-          simulated: isSimulatedOrder,
           verified_at: new Date().toISOString(),
           verified_ip: ip,
         },

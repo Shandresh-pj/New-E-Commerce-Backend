@@ -10,13 +10,12 @@
     "dev:node": "cross-env NODE_ENV=development nodemon src/server.ts",
     "deploy": "wrangler deploy",
     "cf-typegen": "wrangler types",
-    "build": "tsc",
-    "postinstall": "npm run build",
+    "build": "npm run clean && tsc",
     "prod": "cross-env NODE_ENV=production node dist/server.js",
     "sync-db": "cross-env NODE_ENV=development npx ts-node src/sync-db.ts"
   },
   "engines": {
-    "node": "20.x"
+    "node": ">=22.19.0"
   },
   "keywords": [],
   "author": "",

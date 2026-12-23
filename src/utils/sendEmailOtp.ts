@@ -40,7 +40,11 @@ export function getBackendUrl(): string {
 }
 
 function getEmailLinkSecret(): string {
-  return process.env.EMAIL_LINK_SECRET || process.env.JWT_SECRET || "svk-mart-email-link-secret";
+  const secret = process.env.EMAIL_LINK_SECRET || process.env.JWT_SECRET;
+  if (!secret || secret.trim().length === 0) {
+    throw new Error("EMAIL_LINK_SECRET or JWT_SECRET must be configured for signed email links.");
+  }
+  return secret;
 }
 
 export function signEmailLinkToken(purpose: string): string {

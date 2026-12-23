@@ -9,6 +9,7 @@ import dataSource, {
 } from "./config/database";
 import { mountAllRoutes } from "./routes";
 import errorHandler from "./middleware/errorHandler";
+import authenticateMiddleware from "./middleware/authenticate.middleware";
 
 let env: any = {};
 
@@ -18,6 +19,16 @@ interface SwaggerEnv {
 }
 
 const app = express();
+app.disable("x-powered-by");
+
+// Lightweight Workers-compatible security headers (no Node-specific dependencies)
+app.use((_req: Request, res: Response, next: NextFunction) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  next();
+});
 
 const DEFAULT_ALLOWED_ORIGINS = [
   "http://localhost:4200",
@@ -250,35 +261,47 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-app.get("/api/storage/status", async (req, res) => {
+app.get("/api/storage/status", async (_req, res) => {
+  if (!env?.MEDIA_BUCKET || typeof env.MEDIA_BUCKET.head !== "function") {
+    return res.status(503).json({
+      success: false,
+      storage: "R2 binding MEDIA_BUCKET is not configured",
+    });
+  }
+
   try {
+    // R2 head() returns null when the object does not exist (does not throw for 404).
     await env.MEDIA_BUCKET.head("health-check");
 
-    res.json({
+    return res.json({
       success: true,
       storage: "Cloudflare R2 connected",
     });
-  } catch (error) {
-    // A missing health-check object is not
-    // necessarily a storage connection failure.
-    res.json({
-      success: true,
-      storage: "R2 binding available",
+  } catch (error: any) {
+    console.error("R2 health check error:", error?.message || error);
+    return res.status(503).json({
+      success: false,
+      storage: "Cloudflare R2 unavailable",
     });
   }
 });
 
 app.put(
   "/api/media/upload",
+  authenticateMiddleware,
   express.raw({
     type: "application/octet-stream",
     limit: "25mb",
   }),
   async (req, res) => {
-    try {
-      // Add your JWT authentication middleware
-      // before this upload handler.
+    if (!env?.MEDIA_BUCKET || typeof env.MEDIA_BUCKET.put !== "function") {
+      return res.status(503).json({
+        success: false,
+        message: "Storage service unavailable",
+      });
+    }
 
+    try {
       const file = req.body as Buffer;
 
       if (!Buffer.isBuffer(file) || file.length === 0) {
@@ -306,8 +329,8 @@ app.put(
           size: file.length,
         },
       });
-    } catch (error) {
-      console.error("R2 upload error:", error);
+    } catch (error: any) {
+      console.error("R2 upload error:", error?.message || error);
 
       return res.status(500).json({
         success: false,

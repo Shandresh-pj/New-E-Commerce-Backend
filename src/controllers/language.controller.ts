@@ -247,20 +247,17 @@ export class LanguageController {
         translationCache.set(cacheKey, { dictionary: dictResult, timestamp: Date.now() });
         res.json({ success: true, langCode, dictionary: dictResult });
       } else {
-        // Fallback dictionary map if DB query timed out
-        const fallbackDict: Record<string, string> = {};
-        SEED_KEYS.forEach(item => {
-          fallbackDict[item.key] = (item as any)[langCode] || item.default_text;
+        res.status(503).json({
+          success: false,
+          message: "Translation database query timed out",
         });
-        res.json({ success: true, langCode, dictionary: fallbackDict });
       }
     } catch (error: any) {
-      console.error("[LanguageController.getDictionary]", error);
-      const fallbackDict: Record<string, string> = {};
-      SEED_KEYS.forEach(item => {
-        fallbackDict[item.key] = (item as any)[langCode] || item.default_text;
+      console.error("[LanguageController.getDictionary]", error?.message || error);
+      res.status(503).json({
+        success: false,
+        message: "Translation service unavailable",
       });
-      res.json({ success: true, langCode, dictionary: fallbackDict });
     }
   }
 
@@ -301,21 +298,11 @@ export class LanguageController {
 
       res.json({ success: true, matrix, languages });
     } catch (error: any) {
-      console.error("[LanguageController.getTranslationMatrix]", error);
-      // Fallback matrix built from SEED_KEYS
-      const fallbackMatrix = SEED_KEYS.map((k, idx) => ({
-        id: idx + 1,
-        group_name: k.group,
-        key_name: k.key,
-        default_text: k.default_text,
-        translations: {
-          en: k.default_text,
-          ta: (k as any).ta || "",
-          hi: (k as any).hi || "",
-          ar: (k as any).ar || ""
-        }
-      }));
-      res.json({ success: true, matrix: fallbackMatrix, languages: DEFAULT_LANGUAGES });
+      console.error("[LanguageController.getTranslationMatrix]", error?.message || error);
+      res.status(503).json({
+        success: false,
+        message: "Translation matrix unavailable",
+      });
     }
   }
 
