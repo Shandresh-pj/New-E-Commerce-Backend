@@ -36,3 +36,7 @@ Thumbs.db
 .idea/
 CLAUDE.md
 .claude/
+
+# ─── Lockfile ──────────────────────────────────────────────────────────────
+package-lock.json
+package-lock.json
