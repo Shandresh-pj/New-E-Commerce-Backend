@@ -1,5 +1,5 @@
 import { isObject } from 'class-validator';
-const dataSource: any = require('../server');
+import dataSource from '../config/database';
 import { canBeNumber } from './common';
 
 /**

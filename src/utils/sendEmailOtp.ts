@@ -5,7 +5,15 @@ import path from "path";
 import { TemplateRenderer } from "./templateRenderer";
 import { EmailProvider } from "../services/email.Provider";
 
-dotenv.config();
+const isWorkerRuntime =
+  (typeof navigator === "object" &&
+    navigator !== null &&
+    navigator.userAgent === "Cloudflare-Workers") ||
+  typeof (globalThis as any).WebSocketPair === "function";
+
+if (!isWorkerRuntime) {
+  dotenv.config();
+}
 
 const isBackendEndpointUrl = (url?: string): boolean => {
   if (!url) return false;

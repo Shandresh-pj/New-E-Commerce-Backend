@@ -2,7 +2,11 @@ import "reflect-metadata";
 import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
 import baseOpenApiSpec from "../swagger/swagger.json";
-import dataSource, { configureWorkerDatabase } from "./config/database";
+import dataSource, {
+  configureWorkerDatabase,
+  resolveWorkerDatabaseSource,
+  type WorkerDatabaseEnv,
+} from "./config/database";
 import { mountAllRoutes } from "./routes";
 import errorHandler from "./middleware/errorHandler";
 
@@ -50,7 +54,18 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization", "x-swagger-token"],
   })
 );
-app.use(express.json());
+// Preserve raw body for Razorpay webhook HMAC verification before JSON parsing
+app.use(
+  express.json({
+    limit: "2mb",
+    verify: (req: any, _res, buf) => {
+      const reqPath = (req.originalUrl || req.path || "").toLowerCase();
+      if (reqPath.includes("/webhook") || reqPath.includes("/razorpay/webhook")) {
+        req.rawBody = buf.toString("utf8");
+      }
+    },
+  })
+);
 
 const baseSpec = baseOpenApiSpec as {
   openapi?: string;
@@ -306,13 +321,16 @@ let dbInitPromise: Promise<void> | null = null;
 
 async function ensureDatabase(): Promise<void> {
   if (dataSource.isInitialized) return;
-  const workerEnv = env as typeof env & { PRODUCTION_DB_URL?: string };
-  const liveUrl = workerEnv.PRODUCTION_DB_URL || process.env.PRODUCTION_DB_URL;
-  if (!liveUrl) {
-    throw new Error("PRODUCTION_DB_URL secret is not configured in Cloudflare.");
+
+  const dbSource = resolveWorkerDatabaseSource(env as WorkerDatabaseEnv);
+  if (!dbSource) {
+    throw new Error(
+      "Database is not configured. Bind HYPERDRIVE in wrangler.jsonc or set the PRODUCTION_DB_URL secret in Cloudflare."
+    );
   }
-  configureWorkerDatabase(liveUrl);
+
   if (!dbInitPromise) {
+    configureWorkerDatabase(dbSource.url, { isHyperdrive: dbSource.isHyperdrive });
     dbInitPromise = dataSource
       .initialize()
       .then(() => undefined)
@@ -321,6 +339,7 @@ async function ensureDatabase(): Promise<void> {
         throw err;
       });
   }
+
   await dbInitPromise;
 }
 

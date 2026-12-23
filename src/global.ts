@@ -2,7 +2,15 @@ import "reflect-metadata";
 import { config } from "dotenv";
 import { resolve } from "path";
 
-config({ path: resolve(".env") });
+const isWorkerRuntime =
+  (typeof navigator === "object" &&
+    navigator !== null &&
+    navigator.userAgent === "Cloudflare-Workers") ||
+  typeof (globalThis as any).WebSocketPair === "function";
+
+if (!isWorkerRuntime) {
+  config({ path: resolve(".env") });
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ENTITY IMPORTS — every entity class used by TypeORM must be listed here.
