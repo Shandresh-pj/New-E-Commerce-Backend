@@ -1,12 +1,12 @@
 import "reflect-metadata";
-import { env } from "cloudflare:workers";
-import { httpServerHandler } from "cloudflare:node";
 import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
 import baseOpenApiSpec from "../swagger/swagger.json";
 import dataSource, { configureWorkerDatabase } from "./config/database";
 import { mountAllRoutes } from "./routes";
 import errorHandler from "./middleware/errorHandler";
+
+let env: any = {};
 
 interface SwaggerEnv {
   SWAGGER_USERNAME?: string;
@@ -361,6 +361,14 @@ app.use((req: Request, res: Response) => {
 
 app.use(errorHandler);
 
-app.listen(3000);
+let initialized = false;
+export function setupWorker(cfEnv: any): void {
+  env = cfEnv || {};
+  if (!initialized) {
+    initialized = true;
+    app.listen(3000);
+  }
+}
 
-export default httpServerHandler({ port: 3000 });
+export { app };
+export default { setupWorker, app };
