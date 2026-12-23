@@ -1,6 +1,6 @@
 {
     "$schema": "node_modules/wrangler/config-schema.json",
-    "name": "svk-mart-backend",
+    "name": "new-e-commerce-backend",
     "main": "src/index.ts",
     "compatibility_date": "2026-12-23",
     "compatibility_flags": [
