@@ -1,10 +1,182 @@
 import { env } from "cloudflare:workers";
 import { httpServerHandler } from "cloudflare:node";
-import express from "express";
+import express, { Request, Response, NextFunction } from "express";
+
+interface SwaggerEnv {
+  SWAGGER_USERNAME?: string;
+  SWAGGER_PASSWORD?: string;
+}
 
 const app = express();
 
 app.use(express.json());
+
+const openApiSpec = {
+  openapi: "3.0.0",
+  info: {
+    title: "SVK DTH WORLD",
+    version: "1.0.0",
+    description: "SVK E-Commerce Backend API on Cloudflare Workers",
+  },
+  servers: [
+    {
+      url: "/",
+      description: "Current server",
+    },
+  ],
+  paths: {
+    "/": {
+      get: {
+        summary: "API root status",
+        responses: {
+          "200": {
+            description: "API is running",
+          },
+        },
+      },
+    },
+    "/api/health": {
+      get: {
+        summary: "Health check",
+        responses: {
+          "200": {
+            description: "Express API running on Cloudflare Workers",
+          },
+        },
+      },
+    },
+    "/api/storage/status": {
+      get: {
+        summary: "Check Cloudflare R2 storage binding status",
+        responses: {
+          "200": {
+            description: "R2 storage status",
+          },
+        },
+      },
+    },
+    "/api/media/upload": {
+      put: {
+        summary: "Upload binary file to Cloudflare R2",
+        requestBody: {
+          required: true,
+          content: {
+            "application/octet-stream": {
+              schema: {
+                type: "string",
+                format: "binary",
+              },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "File uploaded successfully",
+          },
+          "400": {
+            description: "Invalid file",
+          },
+          "500": {
+            description: "File upload failed",
+          },
+        },
+      },
+    },
+  },
+};
+
+function safeEqual(a: string, b: string): boolean {
+  const maxLen = Math.max(a.length, b.length);
+  let mismatch = a.length ^ b.length;
+  for (let i = 0; i < maxLen; i++) {
+    mismatch |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return mismatch === 0;
+}
+
+function swaggerBasicAuth(req: Request, res: Response, next: NextFunction) {
+  const swaggerEnv = env as typeof env & SwaggerEnv;
+  const expectedUser = swaggerEnv.SWAGGER_USERNAME;
+  const expectedPass = swaggerEnv.SWAGGER_PASSWORD;
+
+  if (!expectedUser || !expectedPass) {
+    return res.status(503).json({
+      success: false,
+      message:
+        "Swagger credentials not configured. Set SWAGGER_USERNAME and SWAGGER_PASSWORD secrets in Cloudflare.",
+    });
+  }
+
+  const authHeader = req.get("Authorization") || "";
+  if (!authHeader.startsWith("Basic ")) {
+    res.setHeader("WWW-Authenticate", 'Basic realm="SVK DTH World API Docs"');
+    return res.status(401).send("Authentication required");
+  }
+
+  let decoded = "";
+  try {
+    decoded = Buffer.from(authHeader.slice(6), "base64").toString("utf8");
+  } catch {
+    res.setHeader("WWW-Authenticate", 'Basic realm="SVK DTH World API Docs"');
+    return res.status(401).send("Invalid credentials");
+  }
+
+  const sep = decoded.indexOf(":");
+  if (sep === -1) {
+    res.setHeader("WWW-Authenticate", 'Basic realm="SVK DTH World API Docs"');
+    return res.status(401).send("Invalid credentials");
+  }
+
+  const user = decoded.slice(0, sep);
+  const pass = decoded.slice(sep + 1);
+
+  if (!safeEqual(user, expectedUser) || !safeEqual(pass, expectedPass)) {
+    res.setHeader("WWW-Authenticate", 'Basic realm="SVK DTH World API Docs"');
+    return res.status(401).send("Invalid credentials");
+  }
+
+  return next();
+}
+
+const swaggerHtml = `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SVK DTH WORLD — API Docs</title>
+    <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+  </head>
+  <body>
+    <div id="swagger-ui"></div>
+    <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+    <script>
+      window.onload = function () {
+        SwaggerUIBundle({
+          url: "/pjsv/openapi.json",
+          dom_id: "#swagger-ui",
+          deepLinking: true,
+        });
+      };
+    </script>
+  </body>
+</html>`;
+
+app.get("/", (req, res) => {
+  res.json({
+    success: true,
+    message: "SVK E-Commerce API running on Cloudflare Workers",
+    docs: "/pjsv",
+    health: "/api/health",
+  });
+});
+
+app.get("/pjsv/openapi.json", swaggerBasicAuth, (req, res) => {
+  res.json(openApiSpec);
+});
+
+app.get(["/pjsv", "/pjsv/"], swaggerBasicAuth, (req, res) => {
+  res.type("html").send(swaggerHtml);
+});
 
 app.get("/api/health", (req, res) => {
   res.json({
