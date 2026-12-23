@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { ChatController } from "../controllers/chat.Controller";
+import { ChatController, chatUpload } from "../controllers/chat.Controller";
 import authenticateMiddleware from "../middleware/authenticate.middleware";
 
 const router = Router();
@@ -209,7 +209,7 @@ router.get("/chat/messages/:conversationId", authenticateMiddleware, (req, res) 
  *       500:
  *         description: Internal server error
  */
-router.post("/chat/upload", authenticateMiddleware, (req, res) => chatController.uploadFile(req, res));
+router.post("/chat/upload", authenticateMiddleware, chatUpload, (req, res) => chatController.uploadFile(req, res));
 
 /**
  * @swagger

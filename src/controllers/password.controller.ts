@@ -13,7 +13,7 @@ import authenticateMiddleware from "../middleware/authenticate.middleware";
 import dataSource from "../config/database";
 import { User } from "../entities/user";
 import { Register } from "../entities/register";
-import { EmailService } from "../utils/sendEmailOtp";
+import { EmailService, getFrontendUrl } from "../utils/sendEmailOtp";
 import { Request, Response } from "express";
 
 import { ChangePasswordDto, ChangeMyPasswordDto } from "../dto";
@@ -98,8 +98,8 @@ export class PasswordController {
         await found.repo.save(found.account);
       }
 
-      const appUrl = process.env.APP_URL || "http://localhost:4200";
-      const resetLink = `${appUrl}/authentication/reset-password/${resetToken}`;
+      const appUrl = getFrontendUrl();
+      const resetLink = `${appUrl}/authentication/reset-password/${encodeURIComponent(resetToken)}`;
 
       try {
         await EmailService.sendPasswordResetLink(found.account.email, resetLink);
@@ -157,6 +157,13 @@ export class PasswordController {
         user.mustChangePassword = false;
         await userRepo.save(user);
 
+        if (user.email) {
+          const reqIp = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.ip || "Unknown";
+          EmailService.sendSecurityAlert(user.email, user.name || "User", "Password Reset Completed", reqIp).catch((e) => {
+            console.warn("[PasswordController] Reset alert email skipped:", e?.message || e);
+          });
+        }
+
         return res.status(200).json({
           success: true,
           message: "Password has been successfully reset"
@@ -179,6 +186,13 @@ export class PasswordController {
         customer.password = await bcrypt.hash(String(newPassword), 12);
         await registerRepo.save(customer);
         customerResetTokenStore.delete(token);
+
+        if (customer.email) {
+          const reqIp = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.ip || "Unknown";
+          EmailService.sendSecurityAlert(customer.email, customer.name || "User", "Password Reset Completed", reqIp).catch((e) => {
+            console.warn("[PasswordController] Customer reset alert email skipped:", e?.message || e);
+          });
+        }
 
         return res.status(200).json({
           success: true,
@@ -281,6 +295,13 @@ export class PasswordController {
 
             await found.repo.save(targetUser);
 
+            if(targetUser.email){
+                const reqIp = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.ip || "Unknown";
+                EmailService.sendSecurityAlert(targetUser.email, targetUser.name || "User", "Account Password Updated", reqIp).catch((e:any)=>{
+                    console.warn("[PasswordController] Change password alert skipped:", e?.message || e);
+                });
+            }
+
             return res.status(200).json({
                 success:true,
                 message:"Password updated successfully"
@@ -372,6 +393,13 @@ export class PasswordController {
             }
 
             await found.repo.save(user);
+
+            if(user.email){
+                const reqIp = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.ip || "Unknown";
+                EmailService.sendSecurityAlert(user.email, user.name || "User", "Personal Password Updated", reqIp).catch((e:any)=>{
+                    console.warn("[PasswordController] Self password alert skipped:", e?.message || e);
+                });
+            }
 
             return res.status(200).json({
                 success:true,

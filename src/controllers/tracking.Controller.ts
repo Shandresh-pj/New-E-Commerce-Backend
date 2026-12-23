@@ -2,8 +2,10 @@ import { Request, Response } from "express";
 import { Controller, Get, Post, Delete, Middleware, Swagger } from "../decorators";
 import dataSource from "../config/database";
 import { DeliveryTracking, DeliveryAssignment } from "../entities/delivery.entity";
+import { Order } from "../entities/order";
 import { TenantService } from "../middleware/tenantFilter.middleware";
 import authenticateMiddleware from "../middleware/authenticate.middleware";
+import { EmailService, getFrontendUrl } from "../utils/sendEmailOtp";
 
 @Controller("/delivery-tracking")
 export class DeliveryTrackingController {
@@ -101,12 +103,32 @@ export class DeliveryTrackingController {
         longitude: Number(req.body.longitude || -74.0060)
       });
 
-      await repo.save(tracking);
+      const trackingObj = (await repo.save(tracking as any)) as any;
+
+      if (trackingObj?.order_id) {
+        dataSource.getRepository(Order).findOne({
+          where: { id: Number(trackingObj.order_id) },
+          relations: { user: true },
+        }).then((ord) => {
+          if (ord?.user?.email) {
+            EmailService.sendShippingUpdate(
+              ord.user.email,
+              ord.user.name || trackingObj.customer_name || "Customer",
+              String(ord.invoice_no || ord.id),
+              String(trackingObj.status || "Out for Delivery").replace(/_/g, " "),
+              String(trackingObj.invoice_no || `TRK-${ord.id}`),
+              String(trackingObj.delivery_boy_name || "SVK MART Express"),
+              String(trackingObj.eta || "Today"),
+              `${getFrontendUrl()}/orders/${encodeURIComponent(String(ord.id))}`
+            ).catch(() => {});
+          }
+        }).catch(() => {});
+      }
 
       return res.json({
         success: true,
         message: "Delivery started successfully",
-        data: tracking
+        data: trackingObj
       });
     } catch (err: any) {
       console.error("[DeliveryTrackingController] startDelivery error:", err.message);

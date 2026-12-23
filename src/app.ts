@@ -1,4 +1,4 @@
-﻿import "dotenv/config";
+import "dotenv/config";
 import express, { Request, Response, NextFunction } from "express";
 import fs from "fs";
 import path from "path";
@@ -19,6 +19,7 @@ import { preventDuplicateCalls } from "./middleware/preventDuplicateCalls";
 import dataSource from "./config/database";
 import { redisClient } from "./config/redis";
 import { smtpStatus } from "./services/email.Provider";
+import { UPLOADS_ROOT, resolveSafeUploadPath, getStorageHealthStatus } from "./config/storage";
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.use(
         styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
         imgSrc: ["'self'", "data:", "https:"],
+        mediaSrc: ["'self'", "data:", "blob:", "https:"],
         connectSrc: ["'self'"],
         frameSrc: ["'none'"],
         objectSrc: ["'none'"],
@@ -77,29 +79,29 @@ const allowedOrigins: string[] = (
   .map((o) => o.trim())
   .filter((o) => o.length > 0 && o !== "*"); // strip "*" — incompatible with credentials
 
-app.use(
-  cors({
-    origin: isProd
-      ? (origin, callback) => {
-        // Allow server-to-server (no origin header) and whitelisted origins only
-        if (!origin || allowedOrigins.includes(origin)) {
-          callback(null, true);
-        } else {
-          // Return false (not an Error) so browser handles CORS block naturally
-          callback(null, false);
-        }
+const corsOptions: cors.CorsOptions = {
+  origin: isProd
+    ? (origin, callback) => {
+      // Allow server-to-server (no origin header) and whitelisted origins only
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        // Return false (not an Error) so browser handles CORS block naturally
+        callback(null, false);
       }
-      : true, // Development: allow all origins
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept", "Origin"],
-    exposedHeaders: ["X-Cache", "X-Total-Count"],
-    preflightContinue: false,
-    optionsSuccessStatus: 204,
-  })
-);
+    }
+    : true, // Development: allow all origins
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept", "Origin"],
+  exposedHeaders: ["X-Cache", "X-Total-Count"],
+  preflightContinue: false,
+  optionsSuccessStatus: 204,
+};
 
-app.options(/(.*)/, cors());
+app.use(cors(corsOptions));
+
+app.options(/(.*)/, cors(corsOptions));
 
 // =============================================================================
 // PERFORMANCE & PARSING
@@ -109,12 +111,28 @@ app.use(compression());
 // --- Raw Body Capture for Razorpay Webhooks ----------------------------------
 // express.json() discards raw bytes. Razorpay HMAC verification needs the
 // exact raw body, so we capture it BEFORE json() runs.
+const MAX_WEBHOOK_BODY_BYTES = 2 * 1024 * 1024; // 2MB cap prevents memory DoS
+
 app.use((req: any, res: any, next: any) => {
-  if (req.url.includes("/webhook") || req.url.includes("/razorpay/webhook")) {
+  const reqPath = (req.path || "").toLowerCase();
+  if (reqPath.includes("/webhook") || reqPath.includes("/razorpay/webhook")) {
     let data = "";
+    let totalBytes = 0;
+    let aborted = false;
     req.setEncoding("utf8");
-    req.on("data", (chunk: string) => { data += chunk; });
+    req.on("data", (chunk: string) => {
+      if (aborted) return;
+      totalBytes += Buffer.byteLength(chunk, "utf8");
+      if (totalBytes > MAX_WEBHOOK_BODY_BYTES) {
+        aborted = true;
+        res.status(413).json({ success: false, message: "Webhook payload too large." });
+        req.destroy();
+        return;
+      }
+      data += chunk;
+    });
     req.on("end", () => {
+      if (aborted) return;
       req.rawBody = data;
       try { req.body = JSON.parse(data); }
       catch { req.body = {}; }
@@ -141,25 +159,32 @@ app.use(xssSanitizer);
 // SECURITY FIX: Added path traversal protection.
 // Previous code did not verify the resolved path stays within uploads/.
 // An attacker could request /uploads/../../../../etc/passwd.
-const UPLOADS_ROOT = path.resolve(path.join(process.cwd(), "uploads"));
-
 app.use(
   "/uploads",
   (req: Request, res: Response, next: NextFunction) => {
+    let decodedPath: string;
+    try {
+      decodedPath = decodeURIComponent(req.path);
+    } catch {
+      res.status(400).json({ success: false, message: "Invalid file path encoding" });
+      return;
+    }
+
     // Resolve the full path and ensure it stays inside UPLOADS_ROOT
-    const requestedPath = path.resolve(path.join(UPLOADS_ROOT, req.path));
-    if (!requestedPath.startsWith(UPLOADS_ROOT + path.sep) &&
-      requestedPath !== UPLOADS_ROOT) {
+    const requestedPath = resolveSafeUploadPath(decodedPath);
+    if (!requestedPath) {
       res.status(403).json({ success: false, message: "Forbidden" });
       return;
     }
 
-    const cleanPath = req.path.replace(/^\/+/, "");
+    const cleanPath = decodedPath.replace(/^\/+/, "");
     if (
       !cleanPath.startsWith("images/") &&
       !cleanPath.startsWith("videos/") &&
       !cleanPath.startsWith("audios/") &&
-      !cleanPath.startsWith("documents/")
+      !cleanPath.startsWith("documents/") &&
+      !cleanPath.startsWith("chats/") &&
+      !cleanPath.startsWith("invoices/")
     ) {
       const imgPath = path.join(UPLOADS_ROOT, "images", cleanPath);
       if (fs.existsSync(imgPath) && fs.statSync(imgPath).isFile()) {
@@ -171,6 +196,10 @@ app.use(
   express.static(UPLOADS_ROOT, {
     // Prevent directory listing
     index: false,
+    // Enable HTTP Range requests for video/audio seeking
+    acceptRanges: true,
+    etag: true,
+    fallthrough: true,
     // Add cache headers for static assets
     maxAge: "7d",
   })
@@ -319,6 +348,7 @@ app.get("/health", async (_req: Request, res: Response) => {
         database: dbConnected ? `CONNECTED (${dbTest})` : "DISCONNECTED",
         redis: redisClient.isReady ? "CONNECTED" : "UNAVAILABLE",
         smtp: smtpStatus === "ok" ? "VERIFIED" : smtpStatus === "failed" ? "UNAVAILABLE" : "UNCHECKED",
+        storage: getStorageHealthStatus(),
       },
     });
   } catch (err: any) {

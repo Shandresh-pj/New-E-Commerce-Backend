@@ -18,6 +18,7 @@ import {
 } from "../dto/subscription.dto";
 import { UserType } from "../utils/Role-Access";
 import { emitToCompany } from "../socket/socket";
+import { EmailService, getFrontendUrl } from "../utils/sendEmailOtp";
 
 @Controller("/subscriptions")
 export class SubscriptionController {
@@ -154,6 +155,20 @@ export class SubscriptionController {
         trial_end:     expiryDate,
         billing_cycle: billing_cycle || "yearly"
       });
+
+      try {
+        const comp = await dataSource.getRepository(Company).findOne({ where: { id: company_id } });
+        const trialEmail = req.user?.email || comp?.email;
+        const trialName = req.user?.name || comp?.name || "Valued Partner";
+        if (trialEmail) {
+          EmailService.sendTrialApproval(
+            trialEmail,
+            trialName,
+            plan.name,
+            `${getFrontendUrl()}/dashboard`
+          ).catch(() => {});
+        }
+      } catch {}
 
       return res.json({
         success: true,
@@ -347,6 +362,12 @@ export class SubscriptionController {
       if (!isVerified) {
         invoice.status = "failed";
         await invoiceRepo.save(invoice);
+        const failEmail = (invoice.customer_details as any)?.email || invoice.company?.email || req.user?.email;
+        const failName = (invoice.customer_details as any)?.name || invoice.company?.name || "Customer";
+        if (failEmail) {
+          const fmtFailAmt = Number(invoice.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          EmailService.sendPaymentFailed(failEmail, fmtFailAmt, razorpay_payment_id, failName).catch(() => {});
+        }
         return res.status(400).json({ success: false, message: "Payment signature verification failed" });
       }
 
@@ -426,6 +447,22 @@ export class SubscriptionController {
       };
       emitToCompany(subscription.company_id, "subscription.activated",     activationPayload);
       emitToCompany(subscription.company_id, "subscription.invoice.created", fullInvoice || invoice);
+
+      const subEmail = (invoice.customer_details as any)?.email || invoice.company?.email || req.user?.email;
+      const subName = (invoice.customer_details as any)?.name || invoice.company?.name || "Valued Member";
+      if (subEmail) {
+        const fmtDate = (d: Date) => d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+        const fmtSubAmt = Number(invoice.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        EmailService.sendPaymentSuccess(subEmail, fmtSubAmt, razorpay_payment_id, subName).catch(() => {});
+        EmailService.sendSubscriptionActivated(
+          subEmail,
+          subName,
+          plan?.name || "Pro Plan",
+          subscription.billing_cycle || "monthly",
+          fmtDate(startDate),
+          fmtDate(endDate)
+        ).catch(() => {});
+      }
 
       return res.json({
         success: true,
@@ -575,6 +612,14 @@ export class SubscriptionController {
                    razorpay_payment_id: paymentEntity.id
                  });
                  await invoiceRepo.save(invoice);
+
+                 try {
+                   const comp = await dataSource.getRepository(Company).findOne({ where: { id: sub.company_id } });
+                   if (comp?.email) {
+                     const fmtAmt = Number(amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                     EmailService.sendPaymentSuccess(comp.email, fmtAmt, String(paymentEntity.id || invoiceNumber), comp.name || "Customer").catch(() => {});
+                   }
+                 } catch {}
                }
             }
          }
@@ -589,6 +634,15 @@ export class SubscriptionController {
                sub.canceled_at = new Date();
                sub.cancellation_reason = "Razorpay Webhook: " + eventType;
                await subRepo.save(sub);
+
+               if (eventType === "subscription.halted") {
+                 try {
+                   const comp = await dataSource.getRepository(Company).findOne({ where: { id: sub.company_id } });
+                   if (comp?.email) {
+                     EmailService.sendPaymentFailed(comp.email, "0.00", rzpSubscriptionId, comp.name || "Customer").catch(() => {});
+                   }
+                 } catch {}
+               }
             }
          }
       }
@@ -698,6 +752,23 @@ export class SubscriptionController {
         status: "paid",
       });
       await invoiceRepo.save(invoice);
+
+      try {
+        const comp = await dataSource.getRepository(Company).findOne({ where: { id: company_id } });
+        const upgEmail = req.user?.email || comp?.email;
+        const upgName = req.user?.name || comp?.name || "Valued Member";
+        if (upgEmail) {
+          const fmtDate = (d: Date) => d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+          EmailService.sendSubscriptionActivated(
+            upgEmail,
+            upgName,
+            plan.name,
+            cycle,
+            fmtDate(startDate),
+            fmtDate(endDate)
+          ).catch(() => {});
+        }
+      } catch {}
 
       return res.json({
         success: true,

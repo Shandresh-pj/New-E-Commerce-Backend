@@ -1,4 +1,4 @@
-﻿import "reflect-metadata";
+import "reflect-metadata";
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -9,8 +9,10 @@ import { seedRoles } from "./utils/seeds/role.seed";
 import { seedMenus } from "./utils/seeds/menu.seed";
 import dataSource from "./config/database";
 import { startAttendanceCron } from "./utils/attendance.cron";
+import { startBannerScheduler } from "./jobs/bannerScheduler.job";
 import { EmailService } from "./utils/sendEmailOtp";
 import { redisClient } from "./config/redis";
+import { ensureUploadDirectories } from "./config/storage";
 
 // =============================================================================
 // ENVIRONMENT VALIDATION
@@ -207,6 +209,7 @@ async function initDatabase() {
 // =============================================================================
 async function startServer() {
   try {
+    ensureUploadDirectories();
     await initDatabase();
 
     // Connect Redis — optional, never crashes the server
@@ -239,6 +242,8 @@ async function startServer() {
 
       // Start attendance background cron jobs
       startAttendanceCron();
+      // Start automated UTC banner campaign scheduler
+      startBannerScheduler();
     });
 
     // Graceful shutdown — called by Render when deploying new version or restarting

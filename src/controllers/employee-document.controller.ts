@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import dataSource from "../config/database";
 import { EmployeeDocument, DocumentVerificationStatus, DocumentType } from "../entities/employee_document.entity";
+import { buildPublicMediaUrl } from "../config/storage";
 
 export class EmployeeDocumentController {
   private static get repo() {
@@ -53,12 +54,27 @@ export class EmployeeDocumentController {
         return;
       }
 
+      const uploadedFile = (req as any).file as Express.Multer.File | undefined;
+      const resolvedFileUrl = uploadedFile
+        ? buildPublicMediaUrl(
+            `/uploads/${uploadedFile.mimetype.startsWith("image/") ? "images" : "documents"}/${uploadedFile.filename}`
+          )
+        : file_url;
+
+      if (!resolvedFileUrl) {
+        res.status(400).json({
+          success: false,
+          message: "A document file or file_url is required."
+        });
+        return;
+      }
+
       const doc = EmployeeDocumentController.repo.create({
         company_id: companyId,
         employee_id: Number(employee_id || 1),
         document_type: docType as DocumentType,
         document_number: document_number || "DOC-AUTO",
-        file_url: file_url || "/uploads/documents/default.pdf",
+        file_url: resolvedFileUrl,
         verification_status: DocumentVerificationStatus.PENDING
       });
 

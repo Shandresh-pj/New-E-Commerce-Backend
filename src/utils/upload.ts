@@ -1,9 +1,10 @@
-﻿import multer, { FileFilterCallback } from "multer";
+import multer, { FileFilterCallback } from "multer";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
 import sharp from "sharp";
 import { Request } from "express";
+import { UPLOADS_ROOT } from "../config/storage";
 
 // =============================================================================
 // SECURITY-HARDENED FILE UPLOAD
@@ -28,7 +29,9 @@ const MIME_TO_EXTENSIONS: Record<string, string[]> = {
   // Images (SVG intentionally excluded — XSS risk)
   "image/jpeg":          [".jpg", ".jpeg"],
   "image/jpg":           [".jpg", ".jpeg"],
+  "image/pjpeg":         [".jpg", ".jpeg"],
   "image/png":           [".png"],
+  "image/x-png":         [".png"],
   "image/webp":          [".webp"],
   "image/gif":           [".gif"],
   "image/bmp":           [".bmp"],
@@ -42,14 +45,21 @@ const MIME_TO_EXTENSIONS: Record<string, string[]> = {
   "video/quicktime":     [".mov"],
   "video/x-msvideo":     [".avi"],
   "video/x-matroska":    [".mkv"],
+  "video/3gpp":          [".3gp"],
+  "video/x-m4v":         [".m4v"],
 
   // Audio
   "audio/mpeg":          [".mp3"],
   "audio/mp3":           [".mp3"],
   "audio/wav":           [".wav"],
-  "audio/ogg":           [".ogg"],
+  "audio/x-wav":         [".wav"],
+  "audio/ogg":           [".ogg", ".oga", ".opus"],
+  "audio/opus":          [".opus"],
   "audio/aac":           [".aac"],
   "audio/flac":          [".flac"],
+  "audio/mp4":           [".m4a", ".mp4"],
+  "audio/x-m4a":         [".m4a"],
+  "audio/webm":          [".webm"],
 
   // Documents
   "application/pdf":     [".pdf"],
@@ -75,18 +85,19 @@ const MIME_TO_EXTENSIONS: Record<string, string[]> = {
 export const FILE_TYPES = {
   // SVG intentionally excluded — SVG can contain embedded <script> tags (stored XSS)
   IMAGES: [
-    "image/jpeg", "image/jpg", "image/png", "image/webp",
-    "image/gif", "image/bmp", "image/tiff", "image/avif",
+    "image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/x-png",
+    "image/webp", "image/gif", "image/bmp", "image/tiff", "image/avif",
   ],
 
   VIDEOS: [
-    "video/mp4", "video/mpeg", "video/webm",
-    "video/quicktime", "video/x-msvideo", "video/x-matroska",
+    "video/mp4", "video/mpeg", "video/webm", "video/quicktime",
+    "video/x-msvideo", "video/x-matroska", "video/3gpp", "video/x-m4v",
   ],
 
   AUDIOS: [
-    "audio/mpeg", "audio/mp3", "audio/wav",
-    "audio/ogg", "audio/aac", "audio/flac",
+    "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav",
+    "audio/ogg", "audio/opus", "audio/aac", "audio/flac",
+    "audio/mp4", "audio/x-m4a", "audio/webm",
   ],
 
   DOCUMENTS: [
@@ -147,7 +158,7 @@ const sanitizeFilename = (filename: string): string => {
 // SECURITY: Validate that the file extension matches the declared MIME type.
 // This blocks polyglot attacks (e.g., shell.php uploaded as image/jpeg).
 // ---------------------------------------------------------------------------
-function isExtensionAllowedForMime(filename: string, mimetype: string): boolean {
+export function isExtensionAllowedForMime(filename: string, mimetype: string): boolean {
   const ext = path.extname(filename).toLowerCase();
   const allowedExts = MIME_TO_EXTENSIONS[mimetype];
   if (!allowedExts) return false;          // MIME not in our map — reject
@@ -155,24 +166,89 @@ function isExtensionAllowedForMime(filename: string, mimetype: string): boolean 
 }
 
 // ---------------------------------------------------------------------------
-// IMAGE COMPRESSOR (Sharp)
+// IMAGE COMPRESSOR (Sharp) — Format-Preserving & Windows File-Lock Safe
 // ---------------------------------------------------------------------------
+const COMPRESSIBLE_IMAGE_FORMATS = new Set([".jpg", ".jpeg", ".png", ".webp", ".avif"]);
+
 export const compressImage = async (filePath: string): Promise<void> => {
-  const tempPath = `${filePath}.tmp`;
+  const ext = path.extname(filePath).toLowerCase();
+
+  // Preserve animated GIFs, BMP, TIFF, etc. as-is so bytes always match extension
+  if (!COMPRESSIBLE_IMAGE_FORMATS.has(ext)) {
+    return;
+  }
+
+  const tempPath = `${filePath}.${crypto.randomBytes(6).toString("hex")}.tmp`;
   try {
-    await sharp(filePath)
-      .rotate()
-      .jpeg({ quality: 80, progressive: true })
-      .toFile(tempPath);
-    fs.unlinkSync(filePath);
-    fs.renameSync(tempPath, filePath);
+    // Read into Buffer so sharp never holds a file handle/mmap on filePath (Windows-safe)
+    const inputBuffer = await fs.promises.readFile(filePath);
+    if (!inputBuffer || inputBuffer.length === 0) {
+      return;
+    }
+
+    let pipeline = sharp(inputBuffer).rotate();
+
+    if (ext === ".jpg" || ext === ".jpeg") {
+      pipeline = pipeline.jpeg({ quality: 80, progressive: true });
+    } else if (ext === ".png") {
+      pipeline = pipeline.png({ compressionLevel: 8, adaptiveFiltering: true });
+    } else if (ext === ".webp") {
+      pipeline = pipeline.webp({ quality: 82 });
+    } else if (ext === ".avif") {
+      pipeline = pipeline.avif({ quality: 75 });
+    }
+
+    const outputBuffer = await pipeline.toBuffer();
+    if (!outputBuffer || outputBuffer.length === 0) {
+      return;
+    }
+
+    // Write only if compressed output is valid and smaller (avoids bloating PNG/WebP/AVIF)
+    if (outputBuffer.length < inputBuffer.length) {
+      await fs.promises.writeFile(tempPath, outputBuffer);
+      await fs.promises.rename(tempPath, filePath);
+    }
   } catch (error) {
+    console.error(`[Upload] Image compression skipped for ${path.basename(filePath)}:`, error);
+  } finally {
     try {
-      if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
+      if (fs.existsSync(tempPath)) {
+        await fs.promises.unlink(tempPath);
+      }
     } catch {
       // ignore cleanup errors
     }
-    console.error("Image compression failed:", error);
+  }
+};
+
+export const cleanupUploadedFiles = async (req: any): Promise<void> => {
+  const paths: string[] = [];
+  if (req?.file?.path) paths.push(req.file.path);
+  if (req?.files) {
+    if (Array.isArray(req.files)) {
+      for (const f of req.files) {
+        if (f?.path) paths.push(f.path);
+      }
+    } else {
+      for (const fieldName of Object.keys(req.files)) {
+        const list = req.files[fieldName];
+        if (Array.isArray(list)) {
+          for (const f of list) {
+            if (f?.path) paths.push(f.path);
+          }
+        }
+      }
+    }
+  }
+
+  for (const p of paths) {
+    try {
+      if (fs.existsSync(p)) {
+        await fs.promises.unlink(p);
+      }
+    } catch {
+      // ignore cleanup errors
+    }
   }
 };
 
@@ -188,7 +264,10 @@ export const createUploader = (options: UploadOptions = {}) => {
     compressImages    = true,
   } = options;
 
-  const uploadPath = path.resolve(path.join(process.cwd(), folder));
+  const uploadPath =
+    folder === "uploads"
+      ? UPLOADS_ROOT
+      : path.resolve(path.join(process.cwd(), folder));
 
   if (!fs.existsSync(uploadPath)) {
     fs.mkdirSync(uploadPath, { recursive: true });
@@ -206,7 +285,7 @@ export const createUploader = (options: UploadOptions = {}) => {
 
       // SECURITY: Ensure destination stays within uploadPath (path traversal guard)
       const resolvedDest = path.resolve(dest);
-      if (!resolvedDest.startsWith(uploadPath)) {
+      if (resolvedDest !== uploadPath && !resolvedDest.startsWith(uploadPath + path.sep)) {
         const err = new Error("Invalid upload destination");
         (err as any).statusCode = 400;
         cb(err, "");
@@ -239,9 +318,10 @@ export const createUploader = (options: UploadOptions = {}) => {
 
     // Check 2: Extension must match the declared MIME type (polyglot attack prevention)
     if (!isExtensionAllowedForMime(file.originalname, file.mimetype)) {
+      const actualExt = path.extname(file.originalname || "").toLowerCase() || "(none)";
       const err = new Error(
         `File extension does not match its type. ` +
-        `Expected extension for ${file.mimetype}, got: ${path.extname(file.originalname)}`
+        `Expected extension for ${file.mimetype}, got: ${actualExt}`
       );
       (err as any).statusCode = 400;
       cb(err);
@@ -319,6 +399,14 @@ export const uploadVideo = createUploader({
 export const uploadAny = createUploader({
   allowedMimeTypes: ALL_FILES,
   maxSize: 10 * 1024 * 1024,
+});
+
+// Product media uploader — supports images (compressed format-safely) and videos up to 50MB
+export const uploadProductMedia = createUploader({
+  allowedMimeTypes: [...FILE_TYPES.IMAGES, ...FILE_TYPES.VIDEOS],
+  maxSize: 50 * 1024 * 1024,
+  maxFiles: 12,
+  compressImages: true,
 });
 
 // SECURITY NOTE: SVG upload for TRUSTED INTERNAL USE ONLY.

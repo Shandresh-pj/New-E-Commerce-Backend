@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <radialGradient id="floorShadow_subRenew" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.48"/>
+      <stop offset="55%" stop-color="#000000" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pedestalGrad_subRenew" x1="14%" y1="8%" x2="86%" y2="94%">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="52%" stop-color="#D97706"/>
+      <stop offset="100%" stop-color="#7C2D12"/>
+    </linearGradient>
+    <linearGradient id="glossTop_subRenew" x1="20%" y1="0%" x2="65%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rimHighlight_subRenew" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#FBBF24" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.32"/>
+    </linearGradient>
+    <linearGradient id="goldMetal_subRenew" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#FFF7D6"/>
+      <stop offset="45%" stop-color="#E7BF55"/>
+      <stop offset="100%" stop-color="#9A6B13"/>
+    </linearGradient>
+    <linearGradient id="ivoryGlass_subRenew" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <clipPath id="stageClip_subRenew">
+      <rect x="16" y="14" width="96" height="94" rx="26" ry="26"/>
+    </clipPath>
+  </defs>
+
+  <!-- Soft 3D ground shadow -->
+  <ellipse cx="64" cy="115" rx="44" ry="8.5" fill="url(#floorShadow_subRenew)"/>
+
+  <!-- Back / Bottom 3D Extruded Depth Block -->
+  <rect x="16" y="21" width="96" height="94" rx="26" ry="26" fill="#6D3C08"/>
+
+  <!-- Main 3D Top Face -->
+  <rect x="16" y="14" width="96" height="94" rx="26" ry="26" fill="url(#pedestalGrad_subRenew)"/>
+
+  <!-- Inner Upper Specular Gloss Overlay -->
+  <g clip-path="url(#stageClip_subRenew)">
+    <path d="M10,12 C40,6 92,8 118,22 L118,52 C88,36 42,38 10,58 Z" fill="url(#glossTop_subRenew)"/>
+    <ellipse cx="38" cy="24" rx="24" ry="10" fill="#FFFFFF" opacity="0.22" transform="rotate(-14 38 24)"/>
+  </g>
+
+  <!-- Chamfered Bevel Rim -->
+  <rect x="17" y="15" width="94" height="92" rx="25" ry="25" fill="none" stroke="url(#rimHighlight_subRenew)" stroke-width="2"/>
+
+  <!-- Foreground 3D Object Content -->
+  
+    <!-- 3D Calendar Card -->
+    <rect x="32" y="37" width="64" height="54" rx="11" fill="#000" opacity="0.28" transform="translate(2,4)"/>
+    <rect x="32" y="35" width="64" height="54" rx="11" fill="url(#ivoryGlass_subRenew)" stroke="#FFFFFF" stroke-width="1.5"/>
+    <path d="M32,46 C32,39.9 36.9,35 43,35 L85,35 C91.1,35 96,39.9 96,46 L96,52 L32,52 Z" fill="url(#goldMetal_subRenew)"/>
+    <!-- Calendar Rings -->
+    <rect x="44" y="29" width="6" height="12" rx="3" fill="#FFFBEB"/>
+    <rect x="78" y="29" width="6" height="12" rx="3" fill="#FFFBEB"/>
+    <!-- Refresh Arc inside -->
+    <path d="M74,69 A11,11 0 1,1 70,60" fill="none" stroke="#B45309" stroke-width="4.5" stroke-linecap="round"/>
+    <polygon points="73,55 75,64 65,62" fill="#B45309"/>
+  
+</svg>

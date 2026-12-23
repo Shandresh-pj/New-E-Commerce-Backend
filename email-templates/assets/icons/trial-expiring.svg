@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <radialGradient id="floorShadow_trialExpire" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.48"/>
+      <stop offset="55%" stop-color="#000000" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pedestalGrad_trialExpire" x1="14%" y1="8%" x2="86%" y2="94%">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="52%" stop-color="#D97706"/>
+      <stop offset="100%" stop-color="#7C2D12"/>
+    </linearGradient>
+    <linearGradient id="glossTop_trialExpire" x1="20%" y1="0%" x2="65%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rimHighlight_trialExpire" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#FBBF24" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.32"/>
+    </linearGradient>
+    <linearGradient id="goldMetal_trialExpire" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#FFF7D6"/>
+      <stop offset="45%" stop-color="#E7BF55"/>
+      <stop offset="100%" stop-color="#9A6B13"/>
+    </linearGradient>
+    <linearGradient id="ivoryGlass_trialExpire" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <clipPath id="stageClip_trialExpire">
+      <rect x="16" y="14" width="96" height="94" rx="26" ry="26"/>
+    </clipPath>
+  </defs>
+
+  <!-- Soft 3D ground shadow -->
+  <ellipse cx="64" cy="115" rx="44" ry="8.5" fill="url(#floorShadow_trialExpire)"/>
+
+  <!-- Back / Bottom 3D Extruded Depth Block -->
+  <rect x="16" y="21" width="96" height="94" rx="26" ry="26" fill="#6D3C08"/>
+
+  <!-- Main 3D Top Face -->
+  <rect x="16" y="14" width="96" height="94" rx="26" ry="26" fill="url(#pedestalGrad_trialExpire)"/>
+
+  <!-- Inner Upper Specular Gloss Overlay -->
+  <g clip-path="url(#stageClip_trialExpire)">
+    <path d="M10,12 C40,6 92,8 118,22 L118,52 C88,36 42,38 10,58 Z" fill="url(#glossTop_trialExpire)"/>
+    <ellipse cx="38" cy="24" rx="24" ry="10" fill="#FFFFFF" opacity="0.22" transform="rotate(-14 38 24)"/>
+  </g>
+
+  <!-- Chamfered Bevel Rim -->
+  <rect x="17" y="15" width="94" height="92" rx="25" ry="25" fill="none" stroke="url(#rimHighlight_trialExpire)" stroke-width="2"/>
+
+  <!-- Foreground 3D Object Content -->
+  
+    <!-- 3D Hourglass Top & Bottom Caps -->
+    <path d="M44,35 L84,35 L78,46 L68,58 L78,74 L84,87 L44,87 L50,74 L60,58 L50,46 Z" fill="#000" opacity="0.28" transform="translate(2,4)"/>
+    <path d="M45,35 L83,35 L78,46 L67,58 L78,74 L83,86 L45,86 L50,74 L61,58 L50,46 Z" fill="url(#ivoryGlass_trialExpire)" stroke="#FFFFFF" stroke-width="1.5"/>
+    <!-- Sand inside -->
+    <path d="M53,79 L75,79 L69,69 L59,69 Z" fill="#D97706"/>
+    <path d="M54,44 L74,44 L64,54 Z" fill="#F59E0B"/>
+    <!-- Metallic Caps -->
+    <rect x="39" y="29" width="50" height="8" rx="4" fill="url(#goldMetal_trialExpire)" stroke="#FFFBEB" stroke-width="1.2"/>
+    <rect x="39" y="85" width="50" height="8" rx="4" fill="url(#goldMetal_trialExpire)" stroke="#FFFBEB" stroke-width="1.2"/>
+  
+</svg>

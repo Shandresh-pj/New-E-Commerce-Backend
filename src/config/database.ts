@@ -1,9 +1,55 @@
-﻿import "reflect-metadata";
+import "reflect-metadata";
+import dns from "dns";
 import { DataSource, DataSourceOptions } from "typeorm";
 import dotenv from "dotenv";
 import { ALL_ENTITIES } from "../global";
 
 dotenv.config();
+
+// ---------------------------------------------------------------------------
+// DNS FALLBACK FOR RESTRICTED LOCAL ROUTERS / HOTSPOTS
+// ---------------------------------------------------------------------------
+// Some local Wi-Fi/ISP DNS servers refuse *.neon.tech / *.aivencloud.com
+// lookups (ENOTFOUND / RCODE_REFUSED) even though port 5432 is reachable.
+// Try OS DNS first; if refused/not found, resolve via public DNS (8.8.8.8/1.1.1.1).
+const fallbackResolver = new dns.Resolver();
+fallbackResolver.setServers(["8.8.8.8", "1.1.1.1"]);
+
+const originalDnsLookup = dns.lookup.bind(dns);
+let dnsFallbackInstalled = false;
+
+function installDbDnsFallback(targetHost: string): void {
+  if (dnsFallbackInstalled || !targetHost) return;
+  dnsFallbackInstalled = true;
+  const normalizedTarget = targetHost.toLowerCase();
+
+  (dns as any).lookup = (hostname: string, options: any, callback?: any) => {
+    const cb = typeof options === "function" ? options : callback;
+    const opts = typeof options === "function" ? {} : options;
+    const wantsAll = typeof opts === "object" && opts !== null && opts.all === true;
+
+    return originalDnsLookup(hostname, opts, (err: NodeJS.ErrnoException | null, address: any, family: number) => {
+      const shouldFallback =
+        err &&
+        String(hostname || "").toLowerCase() === normalizedTarget &&
+        (err.code === "ENOTFOUND" || err.code === "EAI_AGAIN" || err.code === "EREFUSED");
+
+      if (!shouldFallback) {
+        return cb(err, address, family);
+      }
+
+      fallbackResolver.resolve4(hostname, (rErr, addresses) => {
+        if (rErr || !addresses || addresses.length === 0) {
+          return cb(err, address, family);
+        }
+        if (wantsAll) {
+          return cb(null, addresses.map((a) => ({ address: a, family: 4 })));
+        }
+        return cb(null, addresses[0], 4);
+      });
+    });
+  };
+}
 
 // =============================================================================
 // SECURITY-HARDENED DATABASE CONFIGURATION
@@ -165,10 +211,16 @@ if (useLiveDb) {
   const liveUrl = stripSslParams(rawLiveUrl);
 
   // Log host ONLY — never log the full URL (contains password)
+  let liveHostname = "";
   try {
     const parsed = new URL(liveUrl);
+    liveHostname = parsed.hostname;
     console.log(`[DB] Live database: ${parsed.hostname}:${parsed.port || 5432}${parsed.pathname}`);
   } catch { /* ignore */ }
+
+  if (liveHostname) {
+    installDbDnsFallback(liveHostname);
+  }
 
   dbConfig = {
     type: "postgres",
@@ -177,10 +229,9 @@ if (useLiveDb) {
     logging: false,                             // never log queries in production
     entities: [...ALL_ENTITIES] as any[],
 
-    // SSL: Aiven uses TLS with a self-signed CA.
-    // rejectUnauthorized:false = accept self-signed CA (encryption still ON).
-    // This config is now respected because sslmode was stripped from the URL above.
-    ssl: { rejectUnauthorized: false },
+    // SSL: Neon/Aiven require TLS SNI (servername) and rejectUnauthorized:false
+    // for self-signed CA chains (encryption remains ON).
+    ssl: { rejectUnauthorized: false, ...(liveHostname ? { servername: liveHostname } : {}) },
 
     // Connection pool (Aiven free plan limit = 20 connections)
     poolSize: 10,

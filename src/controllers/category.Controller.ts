@@ -24,6 +24,7 @@ import { IsNull, Raw, Not } from "typeorm";
 import { CreateCategoryDto } from "../dto/category.dto";
 import { Category } from "../entities/category";
 import { Product, Cart } from "../entities/products";
+import { buildPublicMediaUrl } from "../config/storage";
 
 @Controller("/categories")
 export class CategoryController {
@@ -73,7 +74,7 @@ export class CategoryController {
       name,
       parent_id,
       ...(req.file
-        ? { image: `/uploads/images/${req.file.filename}` }
+        ? { image: buildPublicMediaUrl(`/uploads/images/${req.file.filename}`) }
         : {}),
     });
 
@@ -237,7 +238,7 @@ export class CategoryController {
         name,
         parent_id,
         ...(req.file
-          ? { image: `/uploads/images/${req.file.filename}` }
+          ? { image: buildPublicMediaUrl(`/uploads/images/${req.file.filename}`) }
           : {}),
       }
     );

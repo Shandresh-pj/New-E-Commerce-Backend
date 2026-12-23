@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <radialGradient id="floorShadow_payFailed" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.48"/>
+      <stop offset="55%" stop-color="#000000" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pedestalGrad_payFailed" x1="14%" y1="8%" x2="86%" y2="94%">
+      <stop offset="0%" stop-color="#FB7185"/>
+      <stop offset="52%" stop-color="#BE123C"/>
+      <stop offset="100%" stop-color="#6B0B24"/>
+    </linearGradient>
+    <linearGradient id="glossTop_payFailed" x1="20%" y1="0%" x2="65%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rimHighlight_payFailed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#FB7185" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.32"/>
+    </linearGradient>
+    <linearGradient id="goldMetal_payFailed" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#FFF7D6"/>
+      <stop offset="45%" stop-color="#E7BF55"/>
+      <stop offset="100%" stop-color="#9A6B13"/>
+    </linearGradient>
+    <linearGradient id="ivoryGlass_payFailed" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <clipPath id="stageClip_payFailed">
+      <rect x="16" y="14" width="96" height="94" rx="26" ry="26"/>
+    </clipPath>
+  </defs>
+
+  <!-- Soft 3D ground shadow -->
+  <ellipse cx="64" cy="115" rx="44" ry="8.5" fill="url(#floorShadow_payFailed)"/>
+
+  <!-- Back / Bottom 3D Extruded Depth Block -->
+  <rect x="16" y="21" width="96" height="94" rx="26" ry="26" fill="#4C0D1D"/>
+
+  <!-- Main 3D Top Face -->
+  <rect x="16" y="14" width="96" height="94" rx="26" ry="26" fill="url(#pedestalGrad_payFailed)"/>
+
+  <!-- Inner Upper Specular Gloss Overlay -->
+  <g clip-path="url(#stageClip_payFailed)">
+    <path d="M10,12 C40,6 92,8 118,22 L118,52 C88,36 42,38 10,58 Z" fill="url(#glossTop_payFailed)"/>
+    <ellipse cx="38" cy="24" rx="24" ry="10" fill="#FFFFFF" opacity="0.22" transform="rotate(-14 38 24)"/>
+  </g>
+
+  <!-- Chamfered Bevel Rim -->
+  <rect x="17" y="15" width="94" height="92" rx="25" ry="25" fill="none" stroke="url(#rimHighlight_payFailed)" stroke-width="2"/>
+
+  <!-- Foreground 3D Object Content -->
+  
+    <!-- 3D Card Slab -->
+    <rect x="29" y="42" width="70" height="44" rx="10" fill="#000" opacity="0.32" transform="translate(2,4)"/>
+    <rect x="29" y="40" width="70" height="44" rx="10" fill="url(#ivoryGlass_payFailed)" stroke="#FFFFFF" stroke-width="1.5"/>
+    <rect x="29" y="50" width="70" height="9" fill="#475569"/>
+    <rect x="37" y="67" width="22" height="5" rx="2.5" fill="#CBD5E1"/>
+    <!-- Alert Pill Badge -->
+    <circle cx="88" cy="40" r="14" fill="#450A0A" opacity="0.35" transform="translate(1,3)"/>
+    <circle cx="88" cy="38" r="14" fill="#F43F5E" stroke="#FFF1F2" stroke-width="2"/>
+    <rect x="86" y="31" width="4" height="8.5" rx="2" fill="#FFFFFF"/>
+    <circle cx="88" cy="43.5" r="2.2" fill="#FFFFFF"/>
+  
+</svg>

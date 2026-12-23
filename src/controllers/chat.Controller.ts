@@ -6,25 +6,45 @@ import { CallService } from "../services/call.service";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import crypto from "crypto";
+import { ALL_FILES, isExtensionAllowedForMime } from "../utils/upload";
+import { getUploadSubdir, buildPublicMediaUrl } from "../config/storage";
 
 // Configure file storage for secure media & voice notes
-const uploadDir = path.join(process.cwd(), "uploads", "chats");
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
+const uploadDir = getUploadSubdir("chats");
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, uploadDir),
   filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-    cb(null, `chat-${uniqueSuffix}${path.extname(file.originalname)}`);
+    const ext = path.extname(file.originalname || "").toLowerCase().replace(/[^a-z0-9.]/g, "");
+    const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(12).toString("hex")}`;
+    cb(null, `chat-${uniqueSuffix}${ext}`);
   },
 });
 
 const upload = multer({
   storage,
-  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB max file size
+  limits: { fileSize: 50 * 1024 * 1024, files: 1 }, // 50MB max file size
+  fileFilter: (_req, file, cb) => {
+    if (!ALL_FILES.includes(file.mimetype)) {
+      const err = new Error(`File type not allowed: ${file.mimetype}`);
+      (err as any).statusCode = 400;
+      cb(err);
+      return;
+    }
+    if (!isExtensionAllowedForMime(file.originalname, file.mimetype)) {
+      const err = new Error(
+        `File extension does not match its type. Expected extension for ${file.mimetype}, got: ${path.extname(file.originalname)}`
+      );
+      (err as any).statusCode = 400;
+      cb(err);
+      return;
+    }
+    cb(null, true);
+  },
 });
+
+export const chatUpload = upload.single("file");
 
 @Controller("/chat")
 export class ChatController {
@@ -118,7 +138,7 @@ export class ChatController {
         return res.status(400).json({ success: false, message: "No file uploaded" });
       }
 
-      const fileUrl = `/uploads/chats/${req.file.filename}`;
+      const fileUrl = buildPublicMediaUrl(`/uploads/chats/${req.file.filename}`);
       return res.json({
         success: true,
         data: {

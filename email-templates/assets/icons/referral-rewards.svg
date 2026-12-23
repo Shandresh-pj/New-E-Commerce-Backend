@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <radialGradient id="floorShadow_refRewards" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.48"/>
+      <stop offset="55%" stop-color="#000000" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pedestalGrad_refRewards" x1="14%" y1="8%" x2="86%" y2="94%">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="52%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#064E3B"/>
+    </linearGradient>
+    <linearGradient id="glossTop_refRewards" x1="20%" y1="0%" x2="65%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rimHighlight_refRewards" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#34D399" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.32"/>
+    </linearGradient>
+    <linearGradient id="goldMetal_refRewards" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#FFF7D6"/>
+      <stop offset="45%" stop-color="#E7BF55"/>
+      <stop offset="100%" stop-color="#9A6B13"/>
+    </linearGradient>
+    <linearGradient id="ivoryGlass_refRewards" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <clipPath id="stageClip_refRewards">
+      <rect x="16" y="14" width="96" height="94" rx="26" ry="26"/>
+    </clipPath>
+  </defs>
+
+  <!-- Soft 3D ground shadow -->
+  <ellipse cx="64" cy="115" rx="44" ry="8.5" fill="url(#floorShadow_refRewards)"/>
+
+  <!-- Back / Bottom 3D Extruded Depth Block -->
+  <rect x="16" y="21" width="96" height="94" rx="26" ry="26" fill="#063222"/>
+
+  <!-- Main 3D Top Face -->
+  <rect x="16" y="14" width="96" height="94" rx="26" ry="26" fill="url(#pedestalGrad_refRewards)"/>
+
+  <!-- Inner Upper Specular Gloss Overlay -->
+  <g clip-path="url(#stageClip_refRewards)">
+    <path d="M10,12 C40,6 92,8 118,22 L118,52 C88,36 42,38 10,58 Z" fill="url(#glossTop_refRewards)"/>
+    <ellipse cx="38" cy="24" rx="24" ry="10" fill="#FFFFFF" opacity="0.22" transform="rotate(-14 38 24)"/>
+  </g>
+
+  <!-- Chamfered Bevel Rim -->
+  <rect x="17" y="15" width="94" height="92" rx="25" ry="25" fill="none" stroke="url(#rimHighlight_refRewards)" stroke-width="2"/>
+
+  <!-- Foreground 3D Object Content -->
+  
+    <!-- 3D Golden Trophy -->
+    <g transform="translate(2,4)" opacity="0.30">
+      <path d="M44,34 L84,34 L81,56 C79,68 70,73 64,73 C58,73 49,68 47,56 Z" fill="#000"/>
+    </g>
+    <!-- Handles -->
+    <path d="M45,39 L34,39 C34,53 41,58 48,58" fill="none" stroke="url(#goldMetal_refRewards)" stroke-width="5" stroke-linecap="round"/>
+    <path d="M83,39 L94,39 C94,53 87,58 80,58" fill="none" stroke="url(#goldMetal_refRewards)" stroke-width="5" stroke-linecap="round"/>
+    <!-- Cup Body -->
+    <path d="M44,32 L84,32 L81,54 C79,66 70,71 64,71 C58,71 49,66 47,54 Z" fill="url(#goldMetal_refRewards)" stroke="#FFFDF2" stroke-width="1.6"/>
+    <!-- Stem & Base -->
+    <rect x="60" y="70" width="8" height="12" fill="url(#goldMetal_refRewards)"/>
+    <rect x="46" y="81" width="36" height="9" rx="4.5" fill="url(#goldMetal_refRewards)" stroke="#FFF9D6" stroke-width="1.4"/>
+    <!-- Star inside cup -->
+    <path d="M64,41 L66.5,47.5 L73,50 L66.5,52.5 L64,59 L61.5,52.5 L55,50 L61.5,47.5 Z" fill="#FFFDF5"/>
+  
+</svg>

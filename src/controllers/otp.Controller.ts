@@ -1,4 +1,4 @@
-﻿import { Request, Response, NextFunction } from "express";
+import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
 import {
@@ -16,6 +16,7 @@ import { StatusType, UserType } from "../utils/Role-Access";
 import { EmailService } from "../utils/sendEmailOtp";
 import { generateRefreshToken, generateToken } from "../utils/jwt";
 import bcrypt from "bcrypt";
+import crypto from "crypto";
 import path from "path";
 
 // @Controller("/otp")
@@ -211,9 +212,7 @@ import path from "path";
 export class OtpController {
  
   private generateOTP(): string {
-    return Math.floor(
-      100000 + Math.random() * 900000
-    ).toString();
+    return crypto.randomInt(100000, 1000000).toString();
   }
  
   private isEmail(value: string): boolean {
@@ -333,10 +332,7 @@ public async sendOtp(
     // GENERATE OTP
     // ============================================================
 
-    const otp =
-      Math.floor(
-        100000 + Math.random() * 900000
-      ).toString();
+    const otp = crypto.randomInt(100000, 1000000).toString();
 
     const expiresAt =
       new Date(

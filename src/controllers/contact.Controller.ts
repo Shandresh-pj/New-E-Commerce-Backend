@@ -5,7 +5,7 @@ import { User, UserRole } from "../entities/user";
 import { Company } from "../entities/company";
 import { Role } from "../entities/roles";
 import { AuditLog } from "../entities/auditLogs";
-import { EmailService } from "../utils/sendEmailOtp";
+import { EmailService, getFrontendUrl } from "../utils/sendEmailOtp";
 import { UserType } from "../utils/Role-Access";
 import { UserSubscription } from "../entities/user-subscription.entity";
 import { SubscriptionPlan } from "../entities/subscription-plan.entity";
@@ -198,12 +198,13 @@ export class ContactController {
       });
 
       // Send Verification Email
-      const appUrl = process.env.FRONTEND_URL || "http://localhost:4200";
-      const verifyUrl = `${appUrl}/authentication/verify-email?token=${verifyToken}`;
-      
-      EmailService.sendRegistrationVerification(email, ownerName, verifyUrl).catch((mailErr) => {
-        console.error("Verification email sending failed:", mailErr);
-      });
+      const appUrl = getFrontendUrl();
+      const verifyUrl = `${appUrl}/authentication/verify-email?token=${encodeURIComponent(verifyToken)}`;
+      if (effEmail) {
+        EmailService.sendRegistrationVerification(effEmail, effOwnerName, verifyUrl).catch((mailErr) => {
+          console.error("Verification email sending failed:", mailErr);
+        });
+      }
 
 
       return res.status(201).json({
@@ -268,8 +269,8 @@ export class ContactController {
 
       if (autoApproved) {
         // Send password setup link
-        const appUrl = process.env.FRONTEND_URL || "http://localhost:4200";
-        const setupUrl = `${appUrl}/authentication/setup-password?token=${contact.verificationToken}`;
+        const appUrl = getFrontendUrl();
+        const setupUrl = `${appUrl}/authentication/setup-password?token=${encodeURIComponent(contact.verificationToken)}`;
         
         EmailService.sendTrialApproval(contact.email, contact.ownerName, contact.preferredPlan, setupUrl).catch((mailErr) => {
           console.error("Password setup email sending failed:", mailErr);
@@ -280,6 +281,12 @@ export class ContactController {
           success: true,
           autoApproved: true,
           message: "Email verified successfully! A password setup link has been sent to your email."
+        });
+      }
+
+      if (contact.email) {
+        EmailService.sendContactFormConfirmation(contact.email, contact.ownerName || "Customer").catch((mailErr) => {
+          console.warn("Contact confirmation email skipped:", mailErr?.message || mailErr);
         });
       }
 
@@ -630,8 +637,8 @@ export class ContactController {
       });
 
       // Send password setup email
-      const appUrl = process.env.FRONTEND_URL || "http://localhost:4200";
-      const setupUrl = `${appUrl}/authentication/setup-password?token=${contact.verificationToken}`;
+      const appUrl = getFrontendUrl();
+      const setupUrl = `${appUrl}/authentication/setup-password?token=${encodeURIComponent(contact.verificationToken)}`;
       
       EmailService.sendTrialApproval(contact.email, contact.ownerName, contact.preferredPlan, setupUrl).catch((mailErr) => {
         console.error("Approval setup email failed:", mailErr);
@@ -678,31 +685,15 @@ export class ContactController {
         diff: { previous: prev, new: updated }
       });
 
-      // Send rejection email
-      const rejectHtml = `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background: #07070f; color: #f0f0ff; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);">
-          <h2 style="color: #ef4444;">Registration Update</h2>
-          <p>Hi ${contact.ownerName},</p>
-          <p>Thank you for your interest in SVK E-Com. Unfortunately, we are unable to approve your registration request for plan "${contact.preferredPlan}" at this time.</p>
-          <p>If you have any questions, please contact our support team.</p>
-        </div>
-      `;
-      const transporter = require("nodemailer").createTransport({
-        service: "gmail",
-        auth: {
-          user: process.env.EMAIL_USER,
-          pass: process.env.EMAIL_PASS
-        }
-      });
-      try {
-        await transporter.sendMail({
-
-          to: contact.email,
-          subject: "Registration status update - SVK E-Com",
-          html: rejectHtml
+      // Send rejection status email via unified SVK MART provider
+      if (contact.email) {
+        await EmailService.sendContactStatusUpdate(
+          contact.email,
+          contact.ownerName || "Customer",
+          contact.preferredPlan || "Standard"
+        ).catch((mailErr: any) => {
+          console.error("Rejection email failed:", mailErr);
         });
-      } catch (mailErr) {
-        console.error("Rejection email failed:", mailErr);
       }
 
       return res.json({ success: true, message: "Lead rejected successfully" });

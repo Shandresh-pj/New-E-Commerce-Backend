@@ -21,6 +21,7 @@ import dataSource from "../config/database";
 import { User } from "../entities/user";
 import { UserAddress } from "../entities/userAddress";
 import { Register } from "../entities/register";
+import { buildPublicMediaUrl } from "../config/storage";
 
 import {
 CreateProfileDto,
@@ -99,8 +100,8 @@ const hashedPassword = await bcrypt.hash(rawPassword, 12);
 const imgFile = req.files && !Array.isArray(req.files) ? ((req.files as any)['image']?.[0] || (req.files as any)['profile_image']?.[0]) : req.file;
 const bgFile = req.files && !Array.isArray(req.files) ? ((req.files as any)['background_image']?.[0] || (req.files as any)['cover_image']?.[0]) : undefined;
 
-const image = imgFile ? `/uploads/images/${imgFile.filename}` : (req.body?.image || undefined);
-const background_image = bgFile ? `/uploads/images/${bgFile.filename}` : req.body.background_image;
+const image = imgFile ? buildPublicMediaUrl(`/uploads/images/${imgFile.filename}`) : (req.body?.image || undefined);
+const background_image = bgFile ? buildPublicMediaUrl(`/uploads/images/${bgFile.filename}`) : req.body.background_image;
 
 const payload: any = {
   name,
@@ -421,11 +422,11 @@ message:error.message
       const bgFile = req.files && !Array.isArray(req.files) ? ((req.files as any)['background_image']?.[0] || (req.files as any)['cover_image']?.[0]) : undefined;
 
       const image = imgFile
-        ? `/uploads/images/${imgFile.filename}`
+        ? buildPublicMediaUrl(`/uploads/images/${imgFile.filename}`)
         : (req.body?.image !== undefined ? req.body.image : user.image);
 
       const background_image = bgFile
-        ? `/uploads/images/${bgFile.filename}`
+        ? buildPublicMediaUrl(`/uploads/images/${bgFile.filename}`)
         : (req.body?.background_image !== undefined ? req.body.background_image : user.background_image);
 
       const incomingMobile = req.body?.mobilenumber ?? req.body?.phone;

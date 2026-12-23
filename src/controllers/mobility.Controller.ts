@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import crypto from "crypto";
 import { Controller, Get, Post, Put, Delete, Swagger } from "../decorators";
 import dataSource from "../config/database";
 import { Vehicle, VehicleCategory, VehicleStatus } from "../entities/vehicle.entity";
@@ -151,8 +152,8 @@ export class MobilityController {
       } = req.body;
 
       const bookingRepo = dataSource.getRepository(MobilityBooking);
-      const bookingCode = `MOB-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
-      const otp = Math.floor(1000 + Math.random() * 9000).toString();
+      const bookingCode = `MOB-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 1000)}`;
+      const otp = crypto.randomInt(1000, 10000).toString();
 
       const newBooking = bookingRepo.create({
         booking_code: bookingCode,

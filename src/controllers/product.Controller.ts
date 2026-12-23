@@ -19,7 +19,8 @@ import {
 import { Put } from "../decorators/put";
 
 import dataSource from "../config/database";
-import { uploadAny } from "../utils/upload";
+import { uploadProductMedia } from "../utils/upload";
+import { buildPublicMediaUrl } from "../config/storage";
 import { Product } from "../entities/products";
 import { ProductUnitConversion, UnitCategory } from "../entities/unit.entity";
 import { ProductApproval, ApprovalStatus, ApprovalActionType } from "../entities/productApproval";
@@ -655,15 +656,15 @@ const extractUploadedFiles = (req: Request) => {
   const files = req as any;
 
   const image = files.files?.image?.[0]
-    ? `/uploads/images/${files.files.image[0].filename}`
+    ? buildPublicMediaUrl(`/uploads/images/${files.files.image[0].filename}`)
     : undefined;
 
   const video = files.files?.video?.[0]
-    ? `/uploads/videos/${files.files.video[0].filename}`
+    ? buildPublicMediaUrl(`/uploads/videos/${files.files.video[0].filename}`)
     : undefined;
 
   const images = files.files?.images?.length
-    ? files.files.images.map((f: any) => `/uploads/images/${f.filename}`)
+    ? files.files.images.map((f: any) => buildPublicMediaUrl(`/uploads/images/${f.filename}`))
     : undefined;
 
   return { image, video, images };
@@ -745,12 +746,12 @@ export class ProductController {
   // ================= CREATE =================
   @Post("/create")
   @Middleware([
-    uploadAny.upload.fields([
+    uploadProductMedia.upload.fields([
       { name: "image", maxCount: 1 },
       { name: "images", maxCount: 10 },
       { name: "video", maxCount: 1 },
     ]),
-    uploadAny.compressor,
+    uploadProductMedia.compressor,
   ])
   @Swagger("Create Product", "Create product with images, video and variants")
   async create(req: Request, res: Response, next: NextFunction) {
@@ -1318,12 +1319,12 @@ export class ProductController {
   // ================= UPDATE =================
   @Put("/:id")
   @Middleware([
-    uploadAny.upload.fields([
+    uploadProductMedia.upload.fields([
       { name: "image", maxCount: 1 },
       { name: "images", maxCount: 10 },
       { name: "video", maxCount: 1 },
     ]),
-    uploadAny.compressor,
+    uploadProductMedia.compressor,
   ])
   async update(req: Request, res: Response, next: NextFunction) {
     const qr = dataSource.createQueryRunner();

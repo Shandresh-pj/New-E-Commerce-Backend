@@ -1,6 +1,6 @@
 import multer from "multer";
 import { productController } from "../controllers";
-import { uploadAny } from "../utils/upload";
+import { uploadProductMedia } from "../utils/upload";
 import authenticateMiddleware from "../middleware/authenticate.middleware";
 import { authorize } from "../middleware/authorize";
 import { auditMiddleware } from "../middleware/audit.Middleware";
@@ -9,9 +9,26 @@ import { UserType } from "../utils/Role-Access";
 const express = require("express");
 const router = express.Router();
 
+const ALLOWED_IMPORT_MIMES = new Set([
+  "text/csv",
+  "application/csv",
+  "application/vnd.ms-excel",
+  "text/plain",
+]);
+
 const importFileUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    const isCsvExt = (file.originalname || "").toLowerCase().endsWith(".csv");
+    if (!isCsvExt || !ALLOWED_IMPORT_MIMES.has(file.mimetype)) {
+      const err = new Error(`Only CSV files (.csv) are allowed for product import. Got: ${file.mimetype}`);
+      (err as any).statusCode = 400;
+      cb(err);
+      return;
+    }
+    cb(null, true);
+  },
 });
 
 // ================= GET ALL PRODUCTS =================
@@ -258,12 +275,12 @@ router.post(
       UserType.DELIVERY_BOY,
     ],
   }),
-  uploadAny.upload.fields([
+  uploadProductMedia.upload.fields([
     { name: "image", maxCount: 1 },
     { name: "images", maxCount: 10 },
     { name: "video", maxCount: 1 },
   ]),
-  uploadAny.compressor,
+  uploadProductMedia.compressor,
   auditMiddleware("PRODUCT"),
   productController.create.bind(productController)
 );
@@ -323,12 +340,12 @@ router.put(
       UserType.DELIVERY_BOY,
     ],
   }),
-  uploadAny.upload.fields([
+  uploadProductMedia.upload.fields([
     { name: "image", maxCount: 1 },
     { name: "images", maxCount: 10 },
     { name: "video", maxCount: 1 },
   ]),
-  uploadAny.compressor,
+  uploadProductMedia.compressor,
   auditMiddleware("PRODUCT"),
   productController.update.bind(productController)
 );

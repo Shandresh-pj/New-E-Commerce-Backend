@@ -838,6 +838,12 @@ public async verifyEmail(req: any, res: any) {
 
     await userRepo.save(user);
 
+    if (user.email) {
+      EmailService.sendWelcomeEmail(user.email, user.name || "Admin").catch((e: any) => {
+        console.warn("[Company Verify] Welcome email skipped:", e?.message || e);
+      });
+    }
+
     return res.json({
       success: true,
       message: "Email verified successfully"
