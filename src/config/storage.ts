@@ -35,8 +35,12 @@ export function getUploadSubdir(...segments: string[]): string {
   if (dir !== UPLOADS_ROOT && !dir.startsWith(UPLOADS_ROOT + path.sep)) {
     throw Object.assign(new Error("Invalid upload directory path."), { statusCode: 400 });
   }
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+  try {
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+  } catch {
+    // Serverless runtimes (e.g. Cloudflare Workers) have no writable local disk.
   }
   return dir;
 }

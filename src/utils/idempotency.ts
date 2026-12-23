@@ -8,19 +8,22 @@ import { redisClient } from "../config/redis";
 
 // In-memory fallback store (TTL in ms)
 const inMemoryStore = new Map<string, { expires: number }>();
+let lastCleanup = 0;
 
-// Cleanup expired in-memory keys every 5 minutes
-setInterval(() => {
+function cleanupExpiredKeys(): void {
   const now = Date.now();
+  if (now - lastCleanup < 5 * 60 * 1000) return;
+  lastCleanup = now;
   for (const [key, val] of inMemoryStore) {
     if (val.expires < now) inMemoryStore.delete(key);
   }
-}, 5 * 60 * 1000);
+}
 
 // ─── Set Idempotency Key ────────────────────────────────────────────────────
 // Returns true if the key was newly set (operation is safe to proceed).
 // Returns false if the key already exists (operation is a duplicate).
 export const setIdempotencyKey = async (key: string, ttlSeconds = 86400): Promise<boolean> => {
+  cleanupExpiredKeys();
   try {
     if (redisClient.isReady) {
       const result = await redisClient.set(key, "1", { NX: true, EX: ttlSeconds });

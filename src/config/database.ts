@@ -12,15 +12,21 @@ dotenv.config();
 // Some local Wi-Fi/ISP DNS servers refuse *.neon.tech / *.aivencloud.com
 // lookups (ENOTFOUND / RCODE_REFUSED) even though port 5432 is reachable.
 // Try OS DNS first; if refused/not found, resolve via public DNS (8.8.8.8/1.1.1.1).
-const fallbackResolver = new dns.Resolver();
-fallbackResolver.setServers(["8.8.8.8", "1.1.1.1"]);
-
-const originalDnsLookup = dns.lookup.bind(dns);
 let dnsFallbackInstalled = false;
 
 function installDbDnsFallback(targetHost: string): void {
-  if (dnsFallbackInstalled || !targetHost) return;
+  if (
+    dnsFallbackInstalled ||
+    !targetHost ||
+    typeof dns?.Resolver !== "function" ||
+    typeof dns?.lookup !== "function"
+  ) {
+    return;
+  }
   dnsFallbackInstalled = true;
+  const fallbackResolver = new dns.Resolver();
+  fallbackResolver.setServers(["8.8.8.8", "1.1.1.1"]);
+  const originalDnsLookup = dns.lookup.bind(dns);
   const normalizedTarget = targetHost.toLowerCase();
 
   (dns as any).lookup = (hostname: string, options: any, callback?: any) => {
@@ -127,6 +133,7 @@ function validateDbUrl(url: string, varName: string): void {
     }
   } catch (err: any) {
     console.error(`[DB] SECURITY: Invalid ${varName} format - ${err.message}`);
+    if (isWorkerRuntime) throw new Error(`Invalid ${varName} format - ${err.message}`);
     process.exit(1);
   }
 }
@@ -167,50 +174,12 @@ function safeHostname(host: string | undefined, fallback: string): string {
   return h;
 }
 
-// =============================================================================
-// ENVIRONMENT FLAGS
-// =============================================================================
-const isProduction = process.env.NODE_ENV === "production";
-const useLiveDb    = isProduction ||
-                     String(process.env.USE_LIVE_DB ?? "false").toLowerCase().trim() === "true";
+const isWorkerRuntime = typeof (globalThis as any).WebSocketPair === "function";
 
-// Production safety: NEVER allow DB_SYNC=true in production
-const syncEnvValue = String(process.env.DB_SYNC ?? "true").toLowerCase().trim();
-if (isProduction && syncEnvValue === "true") {
-  console.error(
-    "[DB] SECURITY BLOCK: DB_SYNC=true is FORBIDDEN in production!\n" +
-    "  TypeORM synchronize() can DROP columns and destroy data.\n" +
-    "  Set DB_SYNC=false in Render Dashboard immediately."
-  );
-  process.exit(1);
-}
-const shouldSync = syncEnvValue === "true";
-
-let dbConfig: DataSourceOptions;
-
-// =============================================================================
-// PATH 1: LIVE / PRODUCTION  ->  Aiven PostgreSQL (PRODUCTION_DB_URL)
-// =============================================================================
-if (useLiveDb) {
-  const rawLiveUrl = process.env.PRODUCTION_DB_URL;
-
-  if (!rawLiveUrl) {
-    console.error(
-      "\n[DB] ERROR: PRODUCTION_DB_URL is not set!\n" +
-      "  -> Render Dashboard: add PRODUCTION_DB_URL = <Aiven connection string>\n" +
-      "  -> Local testing:    set USE_LIVE_DB=false to use local MySQL instead\n"
-    );
-    process.exit(1);
-  }
-
-  // Validate URL structure before using it
+function buildLivePostgresConfig(rawLiveUrl: string, sync: boolean, isServerless = false): DataSourceOptions {
   validateDbUrl(rawLiveUrl, "PRODUCTION_DB_URL");
-
-  // CRITICAL SSL FIX: Strip sslmode from URL so pg driver does NOT override
-  // TypeORM's ssl:{ rejectUnauthorized:false } config with verify-full semantics.
   const liveUrl = stripSslParams(rawLiveUrl);
 
-  // Log host ONLY — never log the full URL (contains password)
   let liveHostname = "";
   try {
     const parsed = new URL(liveUrl);
@@ -222,29 +191,88 @@ if (useLiveDb) {
     installDbDnsFallback(liveHostname);
   }
 
-  dbConfig = {
+  return {
     type: "postgres",
     url: liveUrl,
-    synchronize: shouldSync,
-    logging: false,                             // never log queries in production
+    synchronize: sync,
+    logging: false,
     entities: [...ALL_ENTITIES] as any[],
-
-    // SSL: Neon/Aiven require TLS SNI (servername) and rejectUnauthorized:false
-    // for self-signed CA chains (encryption remains ON).
     ssl: { rejectUnauthorized: false, ...(liveHostname ? { servername: liveHostname } : {}) },
-
-    // Connection pool (Aiven free plan limit = 20 connections)
-    poolSize: 10,
-    extra: {
-      max:                       10,
-      min:                        2,            // keep 2 warm connections alive
-      connectionTimeoutMillis: 30_000,          // fail fast if Aiven unreachable
-      idleTimeoutMillis:       60_000,          // release idle connections after 60s
-      statement_timeout:       60_000,          // kill runaway queries after 60s
-      lock_timeout:            10_000,          // kill lock waits after 10s
-      application_name:        "svk-api-prod", // visible in Aiven monitoring
-    },
+    poolSize: isServerless ? 2 : 10,
+    extra: isServerless
+      ? {
+          max: 2,
+          min: 0,
+          connectionTimeoutMillis: 15_000,
+          idleTimeoutMillis: 10_000,
+          statement_timeout: 30_000,
+          lock_timeout: 10_000,
+          application_name: "svk-api-worker",
+        }
+      : {
+          max: 10,
+          min: 2,
+          connectionTimeoutMillis: 30_000,
+          idleTimeoutMillis: 60_000,
+          statement_timeout: 60_000,
+          lock_timeout: 10_000,
+          application_name: "svk-api-prod",
+        },
   };
+}
+
+// =============================================================================
+// ENVIRONMENT FLAGS
+// =============================================================================
+const isProduction = process.env.NODE_ENV === "production";
+const useLiveDb    = isProduction ||
+                     String(process.env.USE_LIVE_DB ?? "false").toLowerCase().trim() === "true";
+
+// Production safety: NEVER allow DB_SYNC=true in production
+const syncEnvValue = String(process.env.DB_SYNC ?? "true").toLowerCase().trim();
+if (isProduction && syncEnvValue === "true" && !isWorkerRuntime) {
+  console.error(
+    "[DB] SECURITY BLOCK: DB_SYNC=true is FORBIDDEN in production!\n" +
+    "  TypeORM synchronize() can DROP columns and destroy data.\n" +
+    "  Set DB_SYNC=false in Render Dashboard immediately."
+  );
+  process.exit(1);
+}
+const shouldSync = isWorkerRuntime ? false : syncEnvValue === "true";
+
+let dbConfig: DataSourceOptions;
+
+// =============================================================================
+// PATH 0: CLOUDFLARE WORKERS (lazy config at request time via env secrets)
+// =============================================================================
+if (isWorkerRuntime) {
+  const initialLiveUrl = process.env.PRODUCTION_DB_URL;
+  dbConfig = initialLiveUrl
+    ? buildLivePostgresConfig(initialLiveUrl, false, true)
+    : {
+        type: "postgres",
+        url: "postgres://unconfigured:unconfigured@127.0.0.1:5432/unconfigured",
+        synchronize: false,
+        logging: false,
+        entities: [...ALL_ENTITIES] as any[],
+      };
+
+// =============================================================================
+// PATH 1: LIVE / PRODUCTION  ->  Aiven / Neon PostgreSQL (PRODUCTION_DB_URL)
+// =============================================================================
+} else if (useLiveDb) {
+  const rawLiveUrl = process.env.PRODUCTION_DB_URL;
+
+  if (!rawLiveUrl) {
+    console.error(
+      "\n[DB] ERROR: PRODUCTION_DB_URL is not set!\n" +
+      "  -> Render Dashboard: add PRODUCTION_DB_URL = <Aiven connection string>\n" +
+      "  -> Local testing:    set USE_LIVE_DB=false to use local MySQL instead\n"
+    );
+    process.exit(1);
+  }
+
+  dbConfig = buildLivePostgresConfig(rawLiveUrl, shouldSync, false);
 
 // =============================================================================
 // PATH 2: LOCAL DEVELOPMENT  ->  Local MySQL / Postgres (DATABASE_URL)
@@ -348,5 +376,10 @@ if (useLiveDb) {
 }
 
 const dataSource = new DataSource(dbConfig);
+
+export function configureWorkerDatabase(rawLiveUrl: string): void {
+  if (!rawLiveUrl || dataSource.isInitialized) return;
+  dataSource.setOptions(buildLivePostgresConfig(rawLiveUrl, false, true));
+}
 
 export default dataSource;

@@ -269,8 +269,12 @@ export const createUploader = (options: UploadOptions = {}) => {
       ? UPLOADS_ROOT
       : path.resolve(path.join(process.cwd(), folder));
 
-  if (!fs.existsSync(uploadPath)) {
-    fs.mkdirSync(uploadPath, { recursive: true });
+  try {
+    if (!fs.existsSync(uploadPath)) {
+      fs.mkdirSync(uploadPath, { recursive: true });
+    }
+  } catch {
+    // Serverless runtimes (e.g. Cloudflare Workers) have no writable local disk.
   }
 
   const storage = multer.diskStorage({
@@ -292,8 +296,12 @@ export const createUploader = (options: UploadOptions = {}) => {
         return;
       }
 
-      if (!fs.existsSync(dest)) {
-        fs.mkdirSync(dest, { recursive: true });
+      try {
+        if (!fs.existsSync(dest)) {
+          fs.mkdirSync(dest, { recursive: true });
+        }
+      } catch {
+        // Serverless runtimes (e.g. Cloudflare Workers) have no writable local disk.
       }
 
       cb(null, dest);

@@ -1,7 +1,12 @@
+import "reflect-metadata";
 import { env } from "cloudflare:workers";
 import { httpServerHandler } from "cloudflare:node";
 import express, { Request, Response, NextFunction } from "express";
+import cors from "cors";
 import baseOpenApiSpec from "../swagger/swagger.json";
+import dataSource, { configureWorkerDatabase } from "./config/database";
+import { mountAllRoutes } from "./routes";
+import errorHandler from "./middleware/errorHandler";
 
 interface SwaggerEnv {
   SWAGGER_USERNAME?: string;
@@ -10,6 +15,41 @@ interface SwaggerEnv {
 
 const app = express();
 
+const DEFAULT_ALLOWED_ORIGINS = [
+  "http://localhost:4200",
+  "http://localhost:3000",
+  "https://svkdthworld.shop",
+  "https://www.svkdthworld.shop",
+];
+
+function isOriginAllowed(origin: string | undefined): boolean {
+  if (!origin) return true;
+  const workerEnv = env as typeof env & { CORS_ORIGIN?: string; FRONTEND_URL?: string };
+  const configured = `${workerEnv.CORS_ORIGIN || ""},${workerEnv.FRONTEND_URL || ""}`
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && s !== "*");
+  const allowlist = new Set([...DEFAULT_ALLOWED_ORIGINS, ...configured]);
+  if (allowlist.has(origin)) return true;
+  try {
+    const hostname = new URL(origin).hostname;
+    return hostname === "svkdthworld.shop" || hostname.endsWith(".svkdthworld.shop");
+  } catch {
+    return false;
+  }
+}
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (isOriginAllowed(origin)) return callback(null, true);
+      return callback(null, false);
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "x-swagger-token"],
+  })
+);
 app.use(express.json());
 
 const baseSpec = baseOpenApiSpec as {
@@ -261,6 +301,65 @@ app.put(
     }
   }
 );
+
+let dbInitPromise: Promise<void> | null = null;
+
+async function ensureDatabase(): Promise<void> {
+  if (dataSource.isInitialized) return;
+  const workerEnv = env as typeof env & { PRODUCTION_DB_URL?: string };
+  const liveUrl = workerEnv.PRODUCTION_DB_URL || process.env.PRODUCTION_DB_URL;
+  if (!liveUrl) {
+    throw new Error("PRODUCTION_DB_URL secret is not configured in Cloudflare.");
+  }
+  configureWorkerDatabase(liveUrl);
+  if (!dbInitPromise) {
+    dbInitPromise = dataSource
+      .initialize()
+      .then(() => undefined)
+      .catch((err) => {
+        dbInitPromise = null;
+        throw err;
+      });
+  }
+  await dbInitPromise;
+}
+
+const SKIP_DB_PREFIXES = [
+  "/api/health",
+  "/api/storage/status",
+  "/api/media/upload",
+  "/api/v1/pjsv",
+];
+
+app.use("/api", async (req: Request, res: Response, next: NextFunction) => {
+  const fullPath = req.originalUrl.split("?")[0];
+  if (SKIP_DB_PREFIXES.some((prefix) => fullPath === prefix || fullPath.startsWith(prefix + "/"))) {
+    return next();
+  }
+  try {
+    await ensureDatabase();
+    return next();
+  } catch (err: any) {
+    console.error("[DB] Initialization failed:", err?.message || err);
+    return res.status(503).json({
+      success: false,
+      message: "Database connection unavailable",
+    });
+  }
+});
+
+mountAllRoutes(app);
+
+app.use((req: Request, res: Response) => {
+  res.status(404).json({
+    success: false,
+    statusCode: 404,
+    message: `Route ${req.method} ${req.path} not found`,
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.use(errorHandler);
 
 app.listen(3000);
 

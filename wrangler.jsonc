@@ -11,5 +11,8 @@
             "binding": "MEDIA_BUCKET",
             "bucket_name": "svk-mart"
         }
-    ]
+    ],
+    "alias": {
+        "expo-sqlite": "./src/utils/empty-module.ts"
+    }
 }
