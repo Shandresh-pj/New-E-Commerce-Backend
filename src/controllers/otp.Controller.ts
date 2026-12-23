@@ -15,7 +15,7 @@ import { OtpVerification } from "../entities/otp";
 import { StatusType, UserType } from "../utils/Role-Access";
 import { EmailService } from "../utils/sendEmailOtp";
 import { generateRefreshToken, generateToken } from "../utils/jwt";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import path from "path";
 

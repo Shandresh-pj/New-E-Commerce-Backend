@@ -4,7 +4,7 @@ import {
   NextFunction,
 } from "express";
 
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import path from "path";
 import jwt from "jsonwebtoken";
 import { generateToken, generateRefreshToken } from "../utils/jwt";

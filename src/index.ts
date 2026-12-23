@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { httpServerHandler } from "cloudflare:node";
 import express, { Request, Response, NextFunction } from "express";
+import baseOpenApiSpec from "../swagger/swagger.json";
 
 interface SwaggerEnv {
   SWAGGER_USERNAME?: string;
@@ -11,22 +12,27 @@ const app = express();
 
 app.use(express.json());
 
+const baseSpec = baseOpenApiSpec as {
+  openapi?: string;
+  info?: Record<string, unknown>;
+  servers?: Array<Record<string, unknown>>;
+  paths?: Record<string, unknown>;
+  [key: string]: unknown;
+};
+
 const openApiSpec = {
-  openapi: "3.0.0",
-  info: {
-    title: "SVK DTH WORLD",
-    version: "1.0.0",
-    description: "SVK E-Commerce Backend API on Cloudflare Workers",
-  },
+  ...baseSpec,
   servers: [
     {
       url: "/",
       description: "Current server",
     },
+    ...(baseSpec.servers || []),
   ],
   paths: {
     "/": {
       get: {
+        tags: ["Cloudflare Worker"],
         summary: "API root status",
         responses: {
           "200": {
@@ -37,6 +43,7 @@ const openApiSpec = {
     },
     "/api/health": {
       get: {
+        tags: ["Cloudflare Worker"],
         summary: "Health check",
         responses: {
           "200": {
@@ -47,6 +54,7 @@ const openApiSpec = {
     },
     "/api/storage/status": {
       get: {
+        tags: ["Cloudflare Worker"],
         summary: "Check Cloudflare R2 storage binding status",
         responses: {
           "200": {
@@ -57,6 +65,7 @@ const openApiSpec = {
     },
     "/api/media/upload": {
       put: {
+        tags: ["Cloudflare Worker"],
         summary: "Upload binary file to Cloudflare R2",
         requestBody: {
           required: true,
@@ -82,6 +91,7 @@ const openApiSpec = {
         },
       },
     },
+    ...(baseSpec.paths || {}),
   },
 };
 
