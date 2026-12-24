@@ -1,35 +1,73 @@
 import "reflect-metadata";
+import dns from "dns";
 import { DataSource, DataSourceOptions } from "typeorm";
 import dotenv from "dotenv";
 import { ALL_ENTITIES } from "../global";
 
-// Detect Cloudflare Workers runtime (matches pg/lib/stream.js detection + WebSocketPair)
-const isWorkerRuntime =
-  (typeof navigator === "object" &&
-    navigator !== null &&
-    navigator.userAgent === "Cloudflare-Workers") ||
-  typeof (globalThis as any).WebSocketPair === "function";
+dotenv.config();
 
-// Only load .env files in traditional Node.js runtimes — Workers have no filesystem .env
-if (!isWorkerRuntime) {
-  dotenv.config();
+// ---------------------------------------------------------------------------
+// DNS FALLBACK FOR RESTRICTED LOCAL ROUTERS / HOTSPOTS
+// ---------------------------------------------------------------------------
+// Some local Wi-Fi/ISP DNS servers refuse *.neon.tech / *.aivencloud.com
+// lookups (ENOTFOUND / RCODE_REFUSED) even though port 5432 is reachable.
+// Try OS DNS first; if refused/not found, resolve via public DNS (8.8.8.8/1.1.1.1).
+const fallbackResolver = new dns.Resolver();
+fallbackResolver.setServers(["8.8.8.8", "1.1.1.1"]);
+
+const originalDnsLookup = dns.lookup.bind(dns);
+let dnsFallbackInstalled = false;
+
+function installDbDnsFallback(targetHost: string): void {
+  if (dnsFallbackInstalled || !targetHost) return;
+  dnsFallbackInstalled = true;
+  const normalizedTarget = targetHost.toLowerCase();
+
+  (dns as any).lookup = (hostname: string, options: any, callback?: any) => {
+    const cb = typeof options === "function" ? options : callback;
+    const opts = typeof options === "function" ? {} : options;
+    const wantsAll = typeof opts === "object" && opts !== null && opts.all === true;
+
+    return originalDnsLookup(hostname, opts, (err: NodeJS.ErrnoException | null, address: any, family: number) => {
+      const shouldFallback =
+        err &&
+        String(hostname || "").toLowerCase() === normalizedTarget &&
+        (err.code === "ENOTFOUND" || err.code === "EAI_AGAIN" || err.code === "EREFUSED");
+
+      if (!shouldFallback) {
+        return cb(err, address, family);
+      }
+
+      fallbackResolver.resolve4(hostname, (rErr, addresses) => {
+        if (rErr || !addresses || addresses.length === 0) {
+          return cb(err, address, family);
+        }
+        if (wantsAll) {
+          return cb(null, addresses.map((a) => ({ address: a, family: 4 })));
+        }
+        return cb(null, addresses[0], 4);
+      });
+    });
+  };
 }
 
 // =============================================================================
 // SECURITY-HARDENED DATABASE CONFIGURATION
 // =============================================================================
 //
-//  Runtime             | Source                               | Driver
-//  --------------------|--------------------------------------|---------------
-//  Cloudflare Workers  | env.HYPERDRIVE.connectionString      | TypeORM + pg
-//                      | (preferred) or env.PRODUCTION_DB_URL | (pg-cloudflare)
-//  Node.js Production  | PRODUCTION_DB_URL                    | TypeORM + pg
-//  Node.js Local Dev   | DATABASE_URL (or DB_* vars)          | mysql2 / pg
+//  Variable          | Points To          | Who Sets It
+//  ------------------|--------------------|-----------------------------------
+//  DATABASE_URL      | LOCAL  MySQL       | .env  (mysql://root@127.0.0.1/...)
+//  PRODUCTION_DB_URL | LIVE   Aiven PG   | .env + Render Dashboard
 //
-//  IMPORTANT (Cloudflare Workers):
-//    - NO node:dns usage (dns.Resolver / setServers is NOT implemented in workerd).
-//    - NO database connection or config validation at module import time.
-//    - Database options are applied lazily on the first DB-backed request.
+//  Live DB triggers:
+//    NODE_ENV === "production"   (Render always sets this)
+//    USE_LIVE_DB === "true"      (force live DB locally for testing)
+//
+//  Render Dashboard must set:
+//    PRODUCTION_DB_URL = postgres://avnadmin:<pw>@...aivencloud.com:27218/svk_business?sslmode=require
+//    NODE_ENV          = production
+//    DB_SYNC           = false
 // =============================================================================
 
 // ---------------------------------------------------------------------------
@@ -64,23 +102,15 @@ function stripSslParams(url: string): string {
     const parsed = new URL(url);
     parsed.searchParams.delete("sslmode");
     parsed.searchParams.delete("uselibpqcompat");
-    parsed.searchParams.delete("channel_binding");
     // Remove trailing ? if no params remain
     return parsed.toString();
   } catch {
     // Fallback: regex strip if URL() can't parse it
     return url
-      .replace(/[?&](?:sslmode|uselibpqcompat|channel_binding)=[^&]*/g, "")
+      .replace(/[?&]sslmode=[^&]*/g, "")
+      .replace(/[?&]uselibpqcompat=[^&]*/g, "")
       .replace(/\?$/, "");
   }
-}
-
-function failConfig(message: string): never {
-  console.error(message);
-  if (isWorkerRuntime) {
-    throw new Error(message);
-  }
-  process.exit(1);
 }
 
 // ---------------------------------------------------------------------------
@@ -96,7 +126,8 @@ function validateDbUrl(url: string, varName: string): void {
       throw new Error(`Unsupported scheme: ${parsed.protocol}`);
     }
   } catch (err: any) {
-    failConfig(`[DB] SECURITY: Invalid ${varName} format - ${err.message}`);
+    console.error(`[DB] SECURITY: Invalid ${varName} format - ${err.message}`);
+    process.exit(1);
   }
 }
 
@@ -106,7 +137,8 @@ function validateDbUrl(url: string, varName: string): void {
 function safePort(raw: string | undefined, defaultPort: number): number {
   const port = Number(raw ?? defaultPort);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    failConfig(`[DB] SECURITY: Invalid port value "${raw}". Must be 1-65535.`);
+    console.error(`[DB] SECURITY: Invalid port value "${raw}". Must be 1-65535.`);
+    process.exit(1);
   }
   return port;
 }
@@ -117,7 +149,8 @@ function safePort(raw: string | undefined, defaultPort: number): number {
 function safeDbName(name: string | undefined, fallback: string): string {
   const db = (name ?? fallback).trim();
   if (!/^[a-zA-Z0-9_]+$/.test(db)) {
-    failConfig(`[DB] SECURITY: Database name "${db}" contains invalid characters. Only a-z, 0-9, _ allowed.`);
+    console.error(`[DB] SECURITY: Database name "${db}" contains invalid characters. Only a-z, 0-9, _ allowed.`);
+    process.exit(1);
   }
   return db;
 }
@@ -128,93 +161,10 @@ function safeDbName(name: string | undefined, fallback: string): string {
 function safeHostname(host: string | undefined, fallback: string): string {
   const h = (host ?? fallback).trim();
   if (!/^[a-zA-Z0-9.\-]+$/.test(h)) {
-    failConfig(`[DB] SECURITY: Hostname "${h}" contains invalid characters.`);
+    console.error(`[DB] SECURITY: Hostname "${h}" contains invalid characters.`);
+    process.exit(1);
   }
   return h;
-}
-
-function buildLivePostgresConfig(
-  rawLiveUrl: string,
-  sync: boolean,
-  isServerless = false,
-  isHyperdrive = false
-): DataSourceOptions {
-  const sourceLabel = isHyperdrive ? "HYPERDRIVE" : "PRODUCTION_DB_URL";
-  validateDbUrl(rawLiveUrl, sourceLabel);
-  const liveUrl = stripSslParams(rawLiveUrl);
-
-  let liveHostname = "";
-  try {
-    const parsed = new URL(liveUrl);
-    liveHostname = parsed.hostname;
-    if (isHyperdrive) {
-      console.log(`[DB] Live database configured via Cloudflare Hyperdrive (${parsed.pathname})`);
-    } else {
-      console.log(`[DB] Live database: ${parsed.hostname}:${parsed.port || 5432}${parsed.pathname}`);
-    }
-  } catch { /* ignore */ }
-
-  if (isServerless && isHyperdrive) {
-    // Cloudflare Hyperdrive terminates TLS between the edge and Neon.
-    // The Worker -> Hyperdrive hop is internal and unencrypted, so ssl MUST be false.
-    return {
-      type: "postgres",
-      url: liveUrl,
-      synchronize: false,
-      logging: false,
-      entities: [...ALL_ENTITIES] as any[],
-      ssl: false,
-      poolSize: 1,
-      extra: {
-        ssl: false,
-        max: 1,
-        min: 0,
-        connectionTimeoutMillis: 15_000,
-        idleTimeoutMillis: 5_000,
-        application_name: "svk-api-worker",
-      },
-    };
-  }
-
-  if (isServerless) {
-    // Direct Neon PostgreSQL connection via pg-cloudflare (cloudflare:sockets).
-    // Pass valid Cloudflare TlsOptions (expectedServerHostname); Neon uses publicly trusted CAs.
-    return {
-      type: "postgres",
-      url: liveUrl,
-      synchronize: false,
-      logging: false,
-      entities: [...ALL_ENTITIES] as any[],
-      ssl: liveHostname ? { expectedServerHostname: liveHostname } as any : true,
-      poolSize: 2,
-      extra: {
-        max: 2,
-        min: 0,
-        connectionTimeoutMillis: 15_000,
-        idleTimeoutMillis: 5_000,
-        application_name: "svk-api-worker",
-      },
-    };
-  }
-
-  return {
-    type: "postgres",
-    url: liveUrl,
-    synchronize: sync,
-    logging: false,
-    entities: [...ALL_ENTITIES] as any[],
-    ssl: { rejectUnauthorized: false, ...(liveHostname ? { servername: liveHostname } : {}) },
-    poolSize: 10,
-    extra: {
-      max: 10,
-      min: 2,
-      connectionTimeoutMillis: 30_000,
-      idleTimeoutMillis: 60_000,
-      statement_timeout: 60_000,
-      lock_timeout: 10_000,
-      application_name: "svk-api-prod",
-    },
-  };
 }
 
 // =============================================================================
@@ -226,7 +176,7 @@ const useLiveDb    = isProduction ||
 
 // Production safety: NEVER allow DB_SYNC=true in production
 const syncEnvValue = String(process.env.DB_SYNC ?? "true").toLowerCase().trim();
-if (isProduction && syncEnvValue === "true" && !isWorkerRuntime) {
+if (isProduction && syncEnvValue === "true") {
   console.error(
     "[DB] SECURITY BLOCK: DB_SYNC=true is FORBIDDEN in production!\n" +
     "  TypeORM synchronize() can DROP columns and destroy data.\n" +
@@ -234,26 +184,14 @@ if (isProduction && syncEnvValue === "true" && !isWorkerRuntime) {
   );
   process.exit(1);
 }
-const shouldSync = isWorkerRuntime ? false : syncEnvValue === "true";
+const shouldSync = syncEnvValue === "true";
 
 let dbConfig: DataSourceOptions;
 
 // =============================================================================
-// PATH 0: CLOUDFLARE WORKERS (strictly lazy — NO env reads, DNS, or I/O at import)
+// PATH 1: LIVE / PRODUCTION  ->  Aiven PostgreSQL (PRODUCTION_DB_URL)
 // =============================================================================
-if (isWorkerRuntime) {
-  dbConfig = {
-    type: "postgres",
-    url: "postgres://unconfigured:unconfigured@127.0.0.1:5432/unconfigured",
-    synchronize: false,
-    logging: false,
-    entities: [...ALL_ENTITIES] as any[],
-  };
-
-// =============================================================================
-// PATH 1: LIVE / PRODUCTION  ->  Aiven / Neon PostgreSQL (PRODUCTION_DB_URL)
-// =============================================================================
-} else if (useLiveDb) {
+if (useLiveDb) {
   const rawLiveUrl = process.env.PRODUCTION_DB_URL;
 
   if (!rawLiveUrl) {
@@ -265,7 +203,48 @@ if (isWorkerRuntime) {
     process.exit(1);
   }
 
-  dbConfig = buildLivePostgresConfig(rawLiveUrl, shouldSync, false);
+  // Validate URL structure before using it
+  validateDbUrl(rawLiveUrl, "PRODUCTION_DB_URL");
+
+  // CRITICAL SSL FIX: Strip sslmode from URL so pg driver does NOT override
+  // TypeORM's ssl:{ rejectUnauthorized:false } config with verify-full semantics.
+  const liveUrl = stripSslParams(rawLiveUrl);
+
+  // Log host ONLY — never log the full URL (contains password)
+  let liveHostname = "";
+  try {
+    const parsed = new URL(liveUrl);
+    liveHostname = parsed.hostname;
+    console.log(`[DB] Live database: ${parsed.hostname}:${parsed.port || 5432}${parsed.pathname}`);
+  } catch { /* ignore */ }
+
+  if (liveHostname) {
+    installDbDnsFallback(liveHostname);
+  }
+
+  dbConfig = {
+    type: "postgres",
+    url: liveUrl,
+    synchronize: shouldSync,
+    logging: false,                             // never log queries in production
+    entities: [...ALL_ENTITIES] as any[],
+
+    // SSL: Neon/Aiven require TLS SNI (servername) and rejectUnauthorized:false
+    // for self-signed CA chains (encryption remains ON).
+    ssl: { rejectUnauthorized: false, ...(liveHostname ? { servername: liveHostname } : {}) },
+
+    // Connection pool (Aiven free plan limit = 20 connections)
+    poolSize: 10,
+    extra: {
+      max:                       10,
+      min:                        2,            // keep 2 warm connections alive
+      connectionTimeoutMillis: 30_000,          // fail fast if Aiven unreachable
+      idleTimeoutMillis:       60_000,          // release idle connections after 60s
+      statement_timeout:       60_000,          // kill runaway queries after 60s
+      lock_timeout:            10_000,          // kill lock waits after 10s
+      application_name:        "svk-api-prod", // visible in Aiven monitoring
+    },
+  };
 
 // =============================================================================
 // PATH 2: LOCAL DEVELOPMENT  ->  Local MySQL / Postgres (DATABASE_URL)
@@ -369,58 +348,5 @@ if (isWorkerRuntime) {
 }
 
 const dataSource = new DataSource(dbConfig);
-
-export interface WorkerDatabaseEnv {
-  HYPERDRIVE?: { connectionString?: string };
-  PRODUCTION_DB_URL?: string;
-}
-
-export interface WorkerDatabaseSource {
-  url: string;
-  isHyperdrive: boolean;
-}
-
-let workerDbConfigured = false;
-let workerDbMode: "hyperdrive" | "direct" | null = null;
-
-/**
- * Resolves the PostgreSQL connection source for Cloudflare Workers.
- * Prefers Cloudflare Hyperdrive binding (recommended for Neon pooling/caching),
- * and falls back to the PRODUCTION_DB_URL secret when Hyperdrive is not yet bound.
- */
-export function resolveWorkerDatabaseSource(cfEnv?: WorkerDatabaseEnv): WorkerDatabaseSource | null {
-  const hyperdriveUrl = cfEnv?.HYPERDRIVE?.connectionString?.trim();
-  if (hyperdriveUrl) {
-    return { url: hyperdriveUrl, isHyperdrive: true };
-  }
-
-  const secretUrl = (cfEnv?.PRODUCTION_DB_URL || process.env.PRODUCTION_DB_URL || "").trim();
-  if (secretUrl) {
-    return { url: secretUrl, isHyperdrive: false };
-  }
-
-  return null;
-}
-
-export function isWorkerDatabaseConfigured(): boolean {
-  return workerDbConfigured;
-}
-
-export function configureWorkerDatabase(
-  rawLiveUrl: string,
-  options?: { isHyperdrive?: boolean }
-): boolean {
-  if (!rawLiveUrl || dataSource.isInitialized) return false;
-  const isHyperdrive = Boolean(options?.isHyperdrive);
-  const nextMode = isHyperdrive ? "hyperdrive" : "direct";
-  dataSource.setOptions(buildLivePostgresConfig(rawLiveUrl, false, true, isHyperdrive));
-  workerDbConfigured = true;
-  workerDbMode = nextMode;
-  return true;
-}
-
-export function getWorkerDatabaseMode(): "hyperdrive" | "direct" | null {
-  return workerDbMode;
-}
 
 export default dataSource;

@@ -10,6 +10,72 @@ import { EmailService, getFrontendUrl } from "../utils/sendEmailOtp";
 @Controller("/delivery-tracking")
 export class DeliveryTrackingController {
 
+  /**
+   * Seed dynamic active delivery assignments if tracking database is empty
+   */
+  private async seedDefaultDeliveriesIfEmpty(companyId: number, branchId: number) {
+    const repo = dataSource.getRepository(DeliveryTracking);
+    const count = await repo.count({ where: { company_id: companyId } });
+
+    if (count === 0) {
+      const seedItems: Partial<DeliveryTracking>[] = [
+        {
+          order_id: 101,
+          delivery_boy_id: 1,
+          company_id: companyId,
+          branch_id: branchId,
+          invoice_no: "TRIP-2026-089",
+          delivery_boy_name: "Alex Vance (Rapido Captain)",
+          delivery_boy_phone: "+1 (555) 234-5678",
+          customer_name: "Sophia Bennett",
+          vehicle_no: "NY-882-TRK (Yamaha FZ)",
+          vehicle_type: "BIKE",
+          pickup_address: "Central City Store Hub, 5th Avenue, NY",
+          pickup_latitude: 40.7278000,
+          pickup_longitude: -74.0260000,
+          delivery_address: "742 Evergreen Terrace, Brooklyn, NY",
+          delivery_latitude: 40.7030000,
+          delivery_longitude: -73.9910000,
+          latitude: 40.7128000,
+          longitude: -74.0060000,
+          speed: "42 km/h",
+          eta: "12 mins",
+          distance_remaining: "2.4 km",
+          status: "ON_THE_WAY"
+        },
+        {
+          order_id: 102,
+          delivery_boy_id: 2,
+          company_id: companyId,
+          branch_id: branchId,
+          invoice_no: "SWIGGY-2026-092",
+          delivery_boy_name: "Marcus Chen (Zomato Partner)",
+          delivery_boy_phone: "+1 (555) 876-5432",
+          customer_name: "David Miller",
+          vehicle_no: "NY-419-EXP (Honda Activa)",
+          vehicle_type: "AUTO",
+          pickup_address: "Downtown Logistics Hub, Broadway, NY",
+          pickup_latitude: 40.7350000,
+          pickup_longitude: -73.9980000,
+          delivery_address: "120 Broadway Ave, Manhattan, NY",
+          delivery_latitude: 40.7110000,
+          delivery_longitude: -74.0090000,
+          latitude: 40.7306000,
+          longitude: -73.9352000,
+          speed: "38 km/h",
+          eta: "18 mins",
+          distance_remaining: "4.8 km",
+          status: "MOVING"
+        }
+      ];
+
+      for (const item of seedItems) {
+        const entity = repo.create(item);
+        await repo.save(entity);
+      }
+    }
+  }
+
   // ==========================================
   // START DELIVERY
   // ==========================================
@@ -111,6 +177,10 @@ export class DeliveryTrackingController {
   @Swagger("Track Order", "Get live order tracking with pickup and delivery coordinates")
   async getTracking(req: any, res: Response) {
     try {
+      const companyId = Number(req.user?.companyId || req.user?.company_id || 1);
+      const branchId = Number(req.user?.branchId || 1);
+      await this.seedDefaultDeliveriesIfEmpty(companyId, branchId);
+
       const tracking = await dataSource.getRepository(DeliveryTracking).find({
         where: { order_id: Number(req.params.order_id) },
         order: { id: "DESC" }
@@ -135,6 +205,9 @@ export class DeliveryTrackingController {
   async getAll(req: any, res: Response) {
     try {
       const companyId = Number(req.user?.companyId || req.user?.company_id || 1);
+      const branchId = Number(req.user?.branchId || 1);
+
+      await this.seedDefaultDeliveriesIfEmpty(companyId, branchId);
 
       const repo = dataSource.getRepository(DeliveryTracking);
       const data = await repo.find({

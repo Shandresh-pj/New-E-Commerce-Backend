@@ -1,7 +1,7 @@
 import { invalidateApiCache } from "../middleware/redisCache";
 import { io } from "../socket/socket";
 
-let cacheVersion = 0;
+let cacheVersion = Date.now();
 
 export class BannerCacheService {
   /**
@@ -9,9 +9,6 @@ export class BannerCacheService {
    * so web and mobile clients can detect configuration changes immediately.
    */
   static getVersion(): number {
-    if (cacheVersion === 0) {
-      cacheVersion = Date.now();
-    }
     return cacheVersion;
   }
 

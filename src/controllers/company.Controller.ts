@@ -48,32 +48,12 @@ import { Role } from "../entities/roles";
 import { AuditLog } from "../entities/auditLogs";
 import { Branch } from "../entities/branch";
 import rateLimit from "express-rate-limit";
-import { WorkerStore } from "../utils/workerStore";
 import { auditMiddleware } from "../middleware/audit.Middleware";
-
-const isWorkerRuntime =
-  (typeof navigator === "object" &&
-    navigator !== null &&
-    navigator.userAgent === "Cloudflare-Workers") ||
-  typeof (globalThis as any).WebSocketPair === "function";
 
 export const verifyEmailLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
-  message: "Too many verification attempts",
-  ...(isWorkerRuntime
-    ? {
-        store: new WorkerStore({ prefix: "verify-email:" }),
-        keyGenerator: (req: any) => {
-          const cfIp = req.headers?.["cf-connecting-ip"];
-          if (typeof cfIp === "string" && cfIp.trim()) return cfIp.trim();
-          const xff = req.headers?.["x-forwarded-for"];
-          if (typeof xff === "string" && xff.trim()) return xff.split(",")[0].trim();
-          return req.ip || "unknown";
-        },
-        validate: { keyGeneratorIpFallback: false },
-      }
-    : {}),
+  message: "Too many verification attempts"
 });
 
 @Controller("/companies")

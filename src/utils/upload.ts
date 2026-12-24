@@ -1,44 +1,24 @@
 import multer, { FileFilterCallback } from "multer";
 import path from "path";
 import fs from "fs";
+import crypto from "crypto";
+import sharp from "sharp";
 import { Request } from "express";
 import { UPLOADS_ROOT } from "../config/storage";
-import { isR2Available, putMediaObject, deleteMediaObject } from "../config/r2";
-import {
-  verifyMagicBytes,
-  generateSafeFilename,
-  sanitizeOriginalName,
-} from "./fileValidation";
-
-const isWorkerRuntime =
-  (typeof navigator === "object" &&
-    navigator !== null &&
-    navigator.userAgent === "Cloudflare-Workers") ||
-  typeof (globalThis as any).WebSocketPair === "function";
-
-let cachedSharp: any | null | undefined;
-function getSharp(): any | null {
-  if (isWorkerRuntime) return null;
-  if (cachedSharp !== undefined) return cachedSharp;
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const mod = require("sharp");
-    const fn = typeof mod === "function" ? mod : mod?.default;
-    cachedSharp = typeof fn === "function" ? fn : null;
-  } catch {
-    cachedSharp = null;
-  }
-  return cachedSharp;
-}
 
 // =============================================================================
 // SECURITY-HARDENED FILE UPLOAD
 // =============================================================================
-// - Node.js (!isWorkerRuntime): uses multer.diskStorage (streaming to disk) +
-//   real `sharp` compression + magic-byte content validation.
-// - Cloudflare Workers (isWorkerRuntime): uses multer.memoryStorage() +
-//   magic-byte validation + direct Cloudflare R2 (MEDIA_BUCKET) persistence.
-// - Zero fs.mkdirSync at module load time on Workers.
+// FIXES APPLIED:
+//   1. SVG removed from IMAGES — SVG files can contain <script> tags = stored XSS.
+//      Kept as a separate named export (uploadSvg) for trusted internal use only.
+//   2. Extension allowlist per MIME type — prevents polyglot attacks where a
+//      malicious file is renamed (e.g., shell.php renamed to shell.jpg).
+//      Browser-supplied MIME type is untrusted; we cross-check against extension.
+//   3. Extension is always lowercased and validated against an allowlist.
+//   4. Default maxSize reduced from 50MB to 10MB to limit DoS via large uploads.
+//   5. Archive uploads removed from ALL_FILES default — must opt in explicitly.
+//   6. Path traversal protection in destination callback.
 // =============================================================================
 
 // ---------------------------------------------------------------------------
@@ -153,7 +133,6 @@ export const ALL_FILES = [
 // ---------------------------------------------------------------------------
 interface UploadOptions {
   folder?: string;
-  forceFolder?: string;
   maxSize?: number;
   maxFiles?: number;
   allowedMimeTypes?: string[];
@@ -164,12 +143,13 @@ interface UploadOptions {
 // SECURITY: Sanitize filename — strip special chars, prevent path traversal
 // ---------------------------------------------------------------------------
 const sanitizeFilename = (filename: string): string => {
+  // Take only the base name (strip any directory component)
   const base = path.basename(filename);
   const ext  = path.extname(base).toLowerCase();
   const name = path
     .basename(base, path.extname(base))
-    .replace(/[^a-zA-Z0-9_-]/g, "_")
-    .slice(0, 64);
+    .replace(/[^a-zA-Z0-9_-]/g, "_") // alphanumeric, dash, underscore only
+    .slice(0, 64);                    // cap name length
 
   return `${name}${ext}`;
 };
@@ -186,27 +166,28 @@ export function isExtensionAllowedForMime(filename: string, mimetype: string): b
 }
 
 // ---------------------------------------------------------------------------
-// IMAGE COMPRESSOR (Sharp on Node.js only; skipped on Cloudflare Workers)
+// IMAGE COMPRESSOR (Sharp) — Format-Preserving & Windows File-Lock Safe
 // ---------------------------------------------------------------------------
 const COMPRESSIBLE_IMAGE_FORMATS = new Set([".jpg", ".jpeg", ".png", ".webp", ".avif"]);
 
 export const compressImage = async (filePath: string): Promise<void> => {
-  const sharp = getSharp();
-  if (!sharp) {
-    return;
-  }
-
   const ext = path.extname(filePath).toLowerCase();
+
+  // Preserve animated GIFs, BMP, TIFF, etc. as-is so bytes always match extension
   if (!COMPRESSIBLE_IMAGE_FORMATS.has(ext)) {
     return;
   }
 
-  const tempPath = `${filePath}.${generateSafeFilename("tmp", "")}.tmp`;
+  const tempPath = `${filePath}.${crypto.randomBytes(6).toString("hex")}.tmp`;
   try {
+    // Read into Buffer so sharp never holds a file handle/mmap on filePath (Windows-safe)
     const inputBuffer = await fs.promises.readFile(filePath);
-    if (!inputBuffer || inputBuffer.length === 0) return;
+    if (!inputBuffer || inputBuffer.length === 0) {
+      return;
+    }
 
     let pipeline = sharp(inputBuffer).rotate();
+
     if (ext === ".jpg" || ext === ".jpeg") {
       pipeline = pipeline.jpeg({ quality: 80, progressive: true });
     } else if (ext === ".png") {
@@ -218,8 +199,11 @@ export const compressImage = async (filePath: string): Promise<void> => {
     }
 
     const outputBuffer = await pipeline.toBuffer();
-    if (!outputBuffer || outputBuffer.length === 0) return;
+    if (!outputBuffer || outputBuffer.length === 0) {
+      return;
+    }
 
+    // Write only if compressed output is valid and smaller (avoids bloating PNG/WebP/AVIF)
     if (outputBuffer.length < inputBuffer.length) {
       await fs.promises.writeFile(tempPath, outputBuffer);
       await fs.promises.rename(tempPath, filePath);
@@ -228,7 +212,9 @@ export const compressImage = async (filePath: string): Promise<void> => {
     console.error(`[Upload] Image compression skipped for ${path.basename(filePath)}:`, error);
   } finally {
     try {
-      if (fs.existsSync(tempPath)) await fs.promises.unlink(tempPath);
+      if (fs.existsSync(tempPath)) {
+        await fs.promises.unlink(tempPath);
+      }
     } catch {
       // ignore cleanup errors
     }
@@ -236,30 +222,28 @@ export const compressImage = async (filePath: string): Promise<void> => {
 };
 
 export const cleanupUploadedFiles = async (req: any): Promise<void> => {
-  const targets: string[] = [];
-  if (req?.file?.path) targets.push(req.file.path);
+  const paths: string[] = [];
+  if (req?.file?.path) paths.push(req.file.path);
   if (req?.files) {
     if (Array.isArray(req.files)) {
       for (const f of req.files) {
-        if (f?.path) targets.push(f.path);
+        if (f?.path) paths.push(f.path);
       }
     } else {
       for (const fieldName of Object.keys(req.files)) {
         const list = req.files[fieldName];
         if (Array.isArray(list)) {
           for (const f of list) {
-            if (f?.path) targets.push(f.path);
+            if (f?.path) paths.push(f.path);
           }
         }
       }
     }
   }
 
-  for (const p of targets) {
+  for (const p of paths) {
     try {
-      if (isR2Available()) {
-        await deleteMediaObject(p);
-      } else if (fs.existsSync(p)) {
+      if (fs.existsSync(p)) {
         await fs.promises.unlink(p);
       }
     } catch {
@@ -269,13 +253,12 @@ export const cleanupUploadedFiles = async (req: any): Promise<void> => {
 };
 
 // ---------------------------------------------------------------------------
-// MAIN FACTORY (Node.js: diskStorage + sharp | Workers: memoryStorage + R2)
+// MAIN FACTORY
 // ---------------------------------------------------------------------------
 export const createUploader = (options: UploadOptions = {}) => {
   const {
     folder            = "uploads",
-    forceFolder,
-    maxSize           = 10 * 1024 * 1024,  // 10MB default
+    maxSize           = 10 * 1024 * 1024,  // SECURITY FIX: 10MB default (was 50MB)
     maxFiles          = 15,
     allowedMimeTypes  = ALL_FILES,
     compressImages    = true,
@@ -286,53 +269,46 @@ export const createUploader = (options: UploadOptions = {}) => {
       ? UPLOADS_ROOT
       : path.resolve(path.join(process.cwd(), folder));
 
-  const resolveSubFolder = (mimetype: string): string => {
-    if (forceFolder) return forceFolder;
-    if (FILE_TYPES.IMAGES.includes(mimetype))    return "images";
-    if (FILE_TYPES.VIDEOS.includes(mimetype))    return "videos";
-    if (FILE_TYPES.AUDIOS.includes(mimetype))    return "audios";
-    if (FILE_TYPES.DOCUMENTS.includes(mimetype)) return "documents";
-    return "documents";
-  };
-
-  if (!isWorkerRuntime) {
-    try {
-      if (!fs.existsSync(uploadPath)) {
-        fs.mkdirSync(uploadPath, { recursive: true });
-      }
-    } catch {
-      // ignore
-    }
+  if (!fs.existsSync(uploadPath)) {
+    fs.mkdirSync(uploadPath, { recursive: true });
   }
 
-  const storage = isWorkerRuntime
-    ? multer.memoryStorage()
-    : multer.diskStorage({
-        destination: (_req: Request, file: Express.Multer.File, cb) => {
-          const subFolder = resolveSubFolder(file.mimetype);
-          const dest = path.resolve(path.join(uploadPath, subFolder));
-          if (dest !== uploadPath && !dest.startsWith(uploadPath + path.sep)) {
-            const err = new Error("Invalid upload destination");
-            (err as any).statusCode = 400;
-            cb(err, "");
-            return;
-          }
-          try {
-            if (!fs.existsSync(dest)) {
-              fs.mkdirSync(dest, { recursive: true });
-            }
-          } catch {
-            // ignore
-          }
-          cb(null, dest);
-        },
-        filename: (_req: Request, file: Express.Multer.File, cb) => {
-          const ext = path.extname(file.originalname || "").toLowerCase();
-          cb(null, sanitizeFilename(generateSafeFilename("", ext)));
-        },
-      });
+  const storage = multer.diskStorage({
+    destination: (req: Request, file: Express.Multer.File, cb) => {
+      let subFolder = "";
+      if (FILE_TYPES.IMAGES.includes(file.mimetype))    subFolder = "images";
+      else if (FILE_TYPES.VIDEOS.includes(file.mimetype))    subFolder = "videos";
+      else if (FILE_TYPES.AUDIOS.includes(file.mimetype))    subFolder = "audios";
+      else if (FILE_TYPES.DOCUMENTS.includes(file.mimetype)) subFolder = "documents";
 
-  const fileFilter = (_req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
+      const dest = subFolder ? path.join(uploadPath, subFolder) : uploadPath;
+
+      // SECURITY: Ensure destination stays within uploadPath (path traversal guard)
+      const resolvedDest = path.resolve(dest);
+      if (resolvedDest !== uploadPath && !resolvedDest.startsWith(uploadPath + path.sep)) {
+        const err = new Error("Invalid upload destination");
+        (err as any).statusCode = 400;
+        cb(err, "");
+        return;
+      }
+
+      if (!fs.existsSync(dest)) {
+        fs.mkdirSync(dest, { recursive: true });
+      }
+
+      cb(null, dest);
+    },
+
+    filename: (req: Request, file: Express.Multer.File, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase();
+      // Generate an unpredictable filename: timestamp + 16 random hex bytes + ext
+      const uniqueName = `${Date.now()}-${crypto.randomBytes(16).toString("hex")}${ext}`;
+      cb(null, sanitizeFilename(uniqueName));
+    },
+  });
+
+  const fileFilter = (req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
+    // Check 1: MIME type must be in allowed list
     if (!allowedMimeTypes.includes(file.mimetype)) {
       const err = new Error(`File type not allowed: ${file.mimetype}`);
       (err as any).statusCode = 400;
@@ -340,6 +316,7 @@ export const createUploader = (options: UploadOptions = {}) => {
       return;
     }
 
+    // Check 2: Extension must match the declared MIME type (polyglot attack prevention)
     if (!isExtensionAllowedForMime(file.originalname, file.mimetype)) {
       const actualExt = path.extname(file.originalname || "").toLowerCase() || "(none)";
       const err = new Error(
@@ -359,84 +336,31 @@ export const createUploader = (options: UploadOptions = {}) => {
     fileFilter,
     limits: {
       fileSize: maxSize,
-      files: maxFiles,
+      files: maxFiles, // prevent field-count DoS while allowing multi-field product uploads
     },
   });
 
-  // --- Content validation (magic bytes) + R2 upload (Workers) / sharp compression (Node) ---
+  // --- Image compression middleware ---
   const compressor = async (req: any, res: any, next: any) => {
-    const uploadedSoFar: string[] = [];
     try {
-      const allFiles: Express.Multer.File[] = [];
-      if (req.file) allFiles.push(req.file);
+      if (!compressImages) return next();
+
+      const compress = async (file: Express.Multer.File) => {
+        if (FILE_TYPES.IMAGES.includes(file.mimetype)) {
+          await compressImage(file.path);
+        }
+      };
+
+      if (req.file) await compress(req.file);
+
       if (req.files) {
         if (Array.isArray(req.files)) {
-          allFiles.push(...req.files);
+          for (const file of req.files) await compress(file);
         } else {
           for (const fieldName of Object.keys(req.files)) {
             const fileList = (req.files as any)[fieldName];
-            if (Array.isArray(fileList)) allFiles.push(...fileList);
-          }
-        }
-      }
-
-      if (allFiles.length === 0) return next();
-
-      if (isWorkerRuntime || isR2Available()) {
-        // Workers / R2 path: validate magic bytes in memory BEFORE writing anything
-        for (const file of allFiles) {
-          if (!Buffer.isBuffer(file.buffer) || file.buffer.length === 0) {
-            return res.status(400).json({ success: false, message: "Uploaded file is empty." });
-          }
-          if (!verifyMagicBytes(file.buffer, file.mimetype)) {
-            return res.status(400).json({
-              success: false,
-              message: `File content does not match declared type '${file.mimetype}'.`,
-            });
-          }
-        }
-
-        for (const file of allFiles) {
-          const subFolder = resolveSubFolder(file.mimetype);
-          const ext = path.extname(file.originalname || "").toLowerCase();
-          const safeName = sanitizeFilename(generateSafeFilename("", ext));
-          const r2Key = `${subFolder}/${safeName}`;
-
-          await putMediaObject(r2Key, file.buffer, file.mimetype, {
-            customMetadata: {
-              originalName: sanitizeOriginalName(file.originalname),
-              uploaderId: String(req.user?.userId || req.user?.id || ""),
-            },
-          });
-          file.filename = safeName;
-          file.destination = subFolder;
-          file.path = r2Key;
-          uploadedSoFar.push(r2Key);
-        }
-      } else {
-        // Node.js disk path: validate header bytes (max 4KB read — no 50MB RAM spike)
-        for (const file of allFiles) {
-          const fd = await fs.promises.open(file.path, "r");
-          try {
-            const headBuf = Buffer.alloc(4096);
-            const { bytesRead } = await fd.read(headBuf, 0, 4096, 0);
-            const sample = headBuf.subarray(0, bytesRead);
-            if (bytesRead === 0 || !verifyMagicBytes(sample, file.mimetype)) {
-              await cleanupUploadedFiles(req);
-              return res.status(400).json({
-                success: false,
-                message: `File content does not match declared type '${file.mimetype}'.`,
-              });
-            }
-          } finally {
-            await fd.close();
-          }
-        }
-
-        if (compressImages) {
-          for (const file of allFiles) {
-            if (FILE_TYPES.IMAGES.includes(file.mimetype)) {
-              await compressImage(file.path);
+            if (Array.isArray(fileList)) {
+              for (const file of fileList) await compress(file);
             }
           }
         }
@@ -444,14 +368,6 @@ export const createUploader = (options: UploadOptions = {}) => {
 
       next();
     } catch (error) {
-      for (const p of uploadedSoFar) {
-        try {
-          if (isR2Available()) await deleteMediaObject(p);
-          else if (fs.existsSync(p)) await fs.promises.unlink(p);
-        } catch {
-          // ignore
-        }
-      }
       next(error);
     }
   };
@@ -470,16 +386,7 @@ export const uploadImage = createUploader({
 
 export const uploadDocument = createUploader({
   allowedMimeTypes: FILE_TYPES.DOCUMENTS,
-  forceFolder: "documents",
   maxSize: 20 * 1024 * 1024,   // 20MB for docs
-  compressImages: false,
-});
-
-// Private employee documents (always stored under private `documents/` prefix, even for ID photos)
-export const uploadEmployeeDocument = createUploader({
-  allowedMimeTypes: [...FILE_TYPES.DOCUMENTS, ...FILE_TYPES.IMAGES],
-  forceFolder: "documents",
-  maxSize: 20 * 1024 * 1024,   // 20MB
   compressImages: false,
 });
 

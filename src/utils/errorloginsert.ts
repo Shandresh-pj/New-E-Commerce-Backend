@@ -18,14 +18,13 @@ type ErrorLogEntity = {
   CreatedAt: Date;
 };
 
-// Fields that must never appear in error logs (all lowercase for case-insensitive matching).
+// Fields that must never appear in error logs.
 const REDACTED_KEYS = new Set([
-  "password", "newpassword", "currentpassword", "confirmpassword",
-  "token", "refreshtoken", "accesstoken", "secret", "apikey",
-  "cvv", "card_number", "cardnumber", "otp", "pin",
+  "password", "newPassword", "currentPassword", "confirmPassword",
+  "token", "refreshToken", "accessToken", "secret", "otp", "pin",
 ]);
 
-export function scrubErrorData(obj: unknown): unknown {
+function scrubErrorData(obj: unknown): unknown {
   if (obj === null || obj === undefined || typeof obj !== "object") return obj;
   if (Array.isArray(obj)) return obj.map(scrubErrorData);
   const out: Record<string, unknown> = {};

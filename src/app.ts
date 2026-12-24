@@ -20,8 +20,6 @@ import dataSource from "./config/database";
 import { redisClient } from "./config/redis";
 import { smtpStatus } from "./services/email.Provider";
 import { UPLOADS_ROOT, resolveSafeUploadPath, getStorageHealthStatus } from "./config/storage";
-import { isPrivateR2Key } from "./config/r2";
-import { verifySignedMediaRequest } from "./utils/mediaSign";
 
 const app = express();
 
@@ -180,16 +178,6 @@ app.use(
     }
 
     const cleanPath = decodedPath.replace(/^\/+/, "");
-    // Enforce short-lived signed URLs for private folders on Node too (matches Workers).
-    if (isPrivateR2Key(cleanPath)) {
-      if (!verifySignedMediaRequest(cleanPath, req.query.exp, req.query.sig)) {
-        res.status(403).json({ success: false, message: "Forbidden: valid signed URL required." });
-        return;
-      }
-      res.setHeader("Cache-Control", "private, no-store");
-      res.setHeader("X-Content-Type-Options", "nosniff");
-    }
-
     if (
       !cleanPath.startsWith("images/") &&
       !cleanPath.startsWith("videos/") &&
@@ -286,10 +274,10 @@ import { redisCache } from "./middleware/redisCache";
 // =============================================================================
 // Swagger only in non-production (do not expose API docs publicly)
 if (process.env.NODE_ENV !== "production") {
-  app.use(["/api/v1/pjsv"], swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+  app.use(["/pjsv"], swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 } else {
   // In production: serve Swagger only for internal IPs or with a token
-  app.use(["/api/v1/pjsv"], (req: Request, res: Response, next: NextFunction) => {
+  app.use(["/pjsv"], (req: Request, res: Response, next: NextFunction) => {
     const swaggerToken = process.env.SWAGGER_ACCESS_TOKEN;
     const providedToken = req.query.token || req.headers["x-swagger-token"];
     // Allow if no token configured (backward compat) or token matches

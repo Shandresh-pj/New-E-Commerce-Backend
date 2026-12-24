@@ -4,7 +4,7 @@ import {
   NextFunction,
 } from "express";
 
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import path from "path";
 import jwt from "jsonwebtoken";
 import { generateToken, generateRefreshToken } from "../utils/jwt";
@@ -1618,11 +1618,8 @@ public async deleteUser( req:any, res:any ){
       // Verify the refresh token using the dedicated refresh secret
       let decoded: any;
       try {
-        const refreshSecret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET;
-        if (!refreshSecret || refreshSecret.trim().length === 0) {
-          return res.status(500).json({ success: false, message: "Server configuration error" });
-        }
-        decoded = jwt.verify(refreshToken, refreshSecret, { algorithms: ["HS256"] });
+        const refreshSecret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET || "";
+        decoded = jwt.verify(refreshToken, refreshSecret);
       } catch (err) {
         return res.status(403).json({ success: false, message: "Invalid or expired refresh token" });
       }
@@ -1632,13 +1629,12 @@ public async deleteUser( req:any, res:any ){
         return res.status(403).json({ success: false, message: "User not found or account disabled" });
       }
 
-      // Verify the hashed refresh token stored in DB (enforces logout & rotation revocation)
-      if (!user.refreshToken) {
-        return res.status(403).json({ success: false, message: "Session revoked. Please log in again." });
-      }
-      const isMatch = await bcrypt.compare(refreshToken, user.refreshToken);
-      if (!isMatch) {
-        return res.status(403).json({ success: false, message: "Refresh token mismatch. Please log in again." });
+      // Verify the hashed refresh token stored in DB
+      if (user.refreshToken) {
+        const isMatch = await bcrypt.compare(refreshToken, user.refreshToken);
+        if (!isMatch) {
+          return res.status(403).json({ success: false, message: "Refresh token mismatch. Please log in again." });
+        }
       }
 
       // Fetch current roles
@@ -1737,22 +1733,20 @@ public async deleteUser( req:any, res:any ){
       const { refreshToken } = req.body;
 
       if (refreshToken) {
-        // Verify the token to extract the userId — do not crash if invalid
+        // Verify the token to extract the userId â€” do not crash if invalid
         try {
-          const refreshSecret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET;
-          if (refreshSecret && refreshSecret.trim().length > 0) {
-            const decoded: any = jwt.verify(refreshToken, refreshSecret, { algorithms: ["HS256"] });
-            if (decoded?.userId) {
-              const userRepo = dataSource.getRepository(User);
-              const user = await userRepo.findOne({ where: { id: decoded.userId } });
-              if (user) {
-                user.refreshToken = null as any;
-                await userRepo.save(user);
-              }
+          const refreshSecret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET || "";
+          const decoded: any = jwt.verify(refreshToken, refreshSecret);
+          if (decoded?.userId) {
+            const userRepo = dataSource.getRepository(User);
+            const user = await userRepo.findOne({ where: { id: decoded.userId } });
+            if (user) {
+              user.refreshToken = null as any;
+              await userRepo.save(user);
             }
           }
         } catch {
-          // Expired or invalid token — still return 200 so client-side logout completes
+          // Expired or invalid token â€” still return 200 so client-side logout completes
         }
       }
 

@@ -184,7 +184,7 @@ export class MenuController {
   }
 
   // =====================================================
-  // GET ALL MENUS (AUTO-ENSURING MISSING PERMISSION ENTRIES)
+  // GET ALL MENUS (AUTO-ENSURING FULL PERMISSION ENTRIES)
   // =====================================================
   @Get("/")
   @Middleware([authenticateMiddleware])
@@ -203,7 +203,6 @@ export class MenuController {
         }
       });
 
-      // Insert-if-missing only: never deletes, updates, or runs synchronize().
       for (const m of menus) {
         if (!m.permissions || m.permissions.length === 0) {
           const newPerms = actions.map(action => permissionRepo.create({ menu_id: m.id, action }));

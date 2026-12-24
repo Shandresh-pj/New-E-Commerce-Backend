@@ -6,44 +6,21 @@ import { CallService } from "../services/call.service";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
-import dataSource from "../config/database";
-import { ChatMessage } from "../entities/chat_message.entity";
-import { ChatParticipant } from "../entities/chat_participant.entity";
+import crypto from "crypto";
 import { ALL_FILES, isExtensionAllowedForMime } from "../utils/upload";
-import { UPLOADS_ROOT } from "../config/storage";
-import { isR2Available, putMediaObject, getMediaObject } from "../config/r2";
-import {
-  verifyMagicBytes,
-  generateSafeFilename,
-  isSafeStoredFilename,
-  sanitizeOriginalName,
-} from "../utils/fileValidation";
-import { signPrivateMediaUrl, verifySignedMediaRequest } from "../utils/mediaSign";
+import { getUploadSubdir, buildPublicMediaUrl } from "../config/storage";
 
-const isWorkerRuntime =
-  (typeof navigator === "object" &&
-    navigator !== null &&
-    navigator.userAgent === "Cloudflare-Workers") ||
-  typeof (globalThis as any).WebSocketPair === "function";
+// Configure file storage for secure media & voice notes
+const uploadDir = getUploadSubdir("chats");
 
-// Node.js: stream directly to disk (`uploads/chats/`). Workers: buffer in memory and persist to R2.
-const storage = isWorkerRuntime
-  ? multer.memoryStorage()
-  : multer.diskStorage({
-      destination: (_req, _file, cb) => {
-        const chatsDir = path.resolve(path.join(UPLOADS_ROOT, "chats"));
-        try {
-          if (!fs.existsSync(chatsDir)) fs.mkdirSync(chatsDir, { recursive: true });
-        } catch {
-          // ignore
-        }
-        cb(null, chatsDir);
-      },
-      filename: (_req, file, cb) => {
-        const ext = path.extname(file.originalname || "").toLowerCase();
-        cb(null, generateSafeFilename("chat", ext));
-      },
-    });
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, uploadDir),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname || "").toLowerCase().replace(/[^a-z0-9.]/g, "");
+    const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(12).toString("hex")}`;
+    cb(null, `chat-${uniqueSuffix}${ext}`);
+  },
+});
 
 const upload = multer({
   storage,
@@ -161,54 +138,7 @@ export class ChatController {
         return res.status(400).json({ success: false, message: "No file uploaded" });
       }
 
-      let filename: string;
-
-      if (isWorkerRuntime || isR2Available()) {
-        if (!Buffer.isBuffer(req.file.buffer) || req.file.buffer.length === 0) {
-          return res.status(400).json({ success: false, message: "No file uploaded" });
-        }
-        if (!verifyMagicBytes(req.file.buffer, req.file.mimetype)) {
-          return res.status(400).json({
-            success: false,
-            message: `File content does not match declared type '${req.file.mimetype}'.`,
-          });
-        }
-
-        const ext = path.extname(req.file.originalname || "").toLowerCase();
-        filename = generateSafeFilename("chat", ext);
-        const r2Key = `chats/${filename}`;
-        const safeOriginal = sanitizeOriginalName(req.file.originalname);
-
-        await putMediaObject(r2Key, req.file.buffer, req.file.mimetype, {
-          cacheControl: "private, no-store",
-          customMetadata: {
-            originalName: safeOriginal,
-            uploaderId: String(req.user?.userId || req.user?.id || ""),
-          },
-        });
-      } else {
-        // Node.js disk path: validate header bytes (max 4KB read — no 50MB RAM spike)
-        filename = req.file.filename;
-        const fd = await fs.promises.open(req.file.path, "r");
-        try {
-          const headBuf = Buffer.alloc(4096);
-          const { bytesRead } = await fd.read(headBuf, 0, 4096, 0);
-          const sample = headBuf.subarray(0, bytesRead);
-          if (bytesRead === 0 || !verifyMagicBytes(sample, req.file.mimetype)) {
-            await fs.promises.unlink(req.file.path).catch(() => {});
-            return res.status(400).json({
-              success: false,
-              message: `File content does not match declared type '${req.file.mimetype}'.`,
-            });
-          }
-        } finally {
-          await fd.close();
-        }
-      }
-
-      // Unsigned path kept in DB format `/uploads/chats/<filename>`; signed in response
-      // so Angular `<img/audio/video/a href>` works without custom Authorization headers.
-      const fileUrl = signPrivateMediaUrl(`/uploads/chats/${filename}`);
+      const fileUrl = buildPublicMediaUrl(`/uploads/chats/${req.file.filename}`);
       return res.json({
         success: true,
         data: {
@@ -226,74 +156,6 @@ export class ChatController {
       });
     } catch (err: any) {
       return res.status(500).json({ success: false, message: err.message });
-    }
-  }
-
-  /**
-   * Private download route for chat attachments.
-   * Accepts a valid short-lived signed URL OR authenticated Super Admin / sender / participant.
-   */
-  async serveFile(req: any, res: Response) {
-    try {
-      const filename = String(req.params.filename || "");
-      if (!isSafeStoredFilename(filename)) {
-        return res.status(400).json({ success: false, message: "Invalid file name" });
-      }
-
-      const r2Key = `chats/${filename}`;
-      const hasValidSig = verifySignedMediaRequest(r2Key, req.query.exp, req.query.sig);
-
-      if (!hasValidSig) {
-        const userId = Number(req.user?.userId ?? req.user?.id ?? req.user?.user_id ?? 0);
-        if (!userId) {
-          return res.status(401).json({ success: false, message: "Unauthorized" });
-        }
-
-        if (!req.user?.isSuperAdmin) {
-          const msgRepo = dataSource.getRepository(ChatMessage);
-          const msg = await msgRepo
-            .createQueryBuilder("m")
-            .where("m.media_url LIKE :needle", { needle: `%${filename}` })
-            .getOne();
-
-          if (!msg) {
-            return res.status(404).json({ success: false, message: "File not found" });
-          }
-
-          if (Number(msg.sender_id) !== userId) {
-            const partRepo = dataSource.getRepository(ChatParticipant);
-            const participant = await partRepo.findOne({
-              where: { conversation_id: msg.conversation_id, user_id: userId },
-            });
-            if (!participant) {
-              return res.status(403).json({ success: false, message: "Forbidden" });
-            }
-          }
-        }
-      }
-      if (isR2Available()) {
-        const obj = await getMediaObject(r2Key);
-        if (!obj) {
-          return res.status(404).json({ success: false, message: "File not found" });
-        }
-        const buf = Buffer.from(await obj.arrayBuffer());
-        res.setHeader("Content-Type", obj.httpMetadata?.contentType || "application/octet-stream");
-        res.setHeader("Cache-Control", "private, no-store");
-        res.setHeader("X-Content-Type-Options", "nosniff");
-        res.setHeader("Content-Length", String(buf.length));
-        return res.send(buf);
-      }
-
-      const chatsDir = path.resolve(path.join(UPLOADS_ROOT, "chats"));
-      const filePath = path.resolve(path.join(chatsDir, filename));
-      if (!filePath.startsWith(chatsDir + path.sep) || !fs.existsSync(filePath)) {
-        return res.status(404).json({ success: false, message: "File not found" });
-      }
-      res.setHeader("Cache-Control", "private, no-store");
-      res.setHeader("X-Content-Type-Options", "nosniff");
-      return res.sendFile(filePath);
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message || "Failed to load file" });
     }
   }
 

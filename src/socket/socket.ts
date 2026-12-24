@@ -37,15 +37,15 @@ function isRateLimited(key: string, minIntervalMs = 2000): boolean {
   rateLimitMap.set(key, now);
   return false;
 }
-export const initializeSocket = (server: any) => {
-  // Clean up old keys every 10 minutes to avoid unbounded memory growth
-  setInterval(() => {
-    const cutoff = Date.now() - 60_000;
-    for (const [key, ts] of rateLimitMap) {
-      if (ts < cutoff) rateLimitMap.delete(key);
-    }
-  }, 10 * 60 * 1000);
+// Clean up old keys every 10 minutes to avoid unbounded memory growth
+setInterval(() => {
+  const cutoff = Date.now() - 60_000;
+  for (const [key, ts] of rateLimitMap) {
+    if (ts < cutoff) rateLimitMap.delete(key);
+  }
+}, 10 * 60 * 1000);
 
+export const initializeSocket = (server: any) => {
   // Normalize both HTTP request and upgrade URLs so `/ws/?...` and `/ws?...` both work seamlessly
   server.on("request", (req: any) => {
     if (req.url && req.url.startsWith("/ws/?")) {

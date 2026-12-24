@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { EmployeeDocumentController } from "../controllers/employee-document.controller";
 import authenticateMiddleware from "../middleware/authenticate.middleware";
-import { uploadEmployeeDocument } from "../utils/upload";
+import { uploadDocument } from "../utils/upload";
 
 const router = Router();
 
@@ -62,18 +62,7 @@ router.get("/employee-documents", authenticateMiddleware, EmployeeDocumentContro
  *       400:
  *         $ref: '#/components/schemas/ErrorResponse'
  */
-router.post(
-  "/employee-documents",
-  authenticateMiddleware,
-  uploadEmployeeDocument.upload.single("file"),
-  uploadEmployeeDocument.compressor,
-  EmployeeDocumentController.uploadDocument
-);
-router.get(
-  "/employee-documents/files/:filename",
-  authenticateMiddleware,
-  EmployeeDocumentController.serveDocumentFile
-);
+router.post("/employee-documents", authenticateMiddleware, uploadDocument.upload.single("file"), EmployeeDocumentController.uploadDocument);
 
 /**
  * @swagger
