@@ -4,13 +4,14 @@ import { AuditLog } from "../entities/auditLogs";
 // SECURITY: Scrub sensitive fields from request/response bodies before
 // writing to audit logs. Passwords, tokens, and secrets must never be
 // persisted in plaintext in the audit_logs table.
+// All entries MUST be lowercase because lookups use k.toLowerCase().
 const SENSITIVE_KEYS = new Set([
-  "password", "newPassword", "currentPassword", "confirmPassword",
-  "token", "refreshToken", "accessToken", "secret", "apiKey",
-  "cvv", "card_number", "cardNumber", "otp", "pin",
+  "password", "newpassword", "currentpassword", "confirmpassword",
+  "token", "refreshtoken", "accesstoken", "secret", "apikey",
+  "cvv", "card_number", "cardnumber", "otp", "pin",
 ]);
 
-function scrubSensitive(obj: any, depth = 0): any {
+export function scrubSensitive(obj: any, depth = 0): any {
   if (depth > 5 || obj === null || obj === undefined) return obj;
   if (typeof obj !== "object") return obj;
   if (Array.isArray(obj)) return obj.map((v) => scrubSensitive(v, depth + 1));
