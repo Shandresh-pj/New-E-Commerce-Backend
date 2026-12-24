@@ -48,12 +48,14 @@ import { Role } from "../entities/roles";
 import { AuditLog } from "../entities/auditLogs";
 import { Branch } from "../entities/branch";
 import rateLimit from "express-rate-limit";
+import { WorkerStore } from "../utils/workerStore";
 import { auditMiddleware } from "../middleware/audit.Middleware";
 
 export const verifyEmailLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
-  message: "Too many verification attempts"
+  message: "Too many verification attempts",
+  store: new WorkerStore({ prefix: "verify-email:" }),
 });
 
 @Controller("/companies")

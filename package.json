@@ -6,7 +6,7 @@
   "scripts": {
     "clean": "rimraf dist",
     "start": "node dist/server.js",
-    "dev": "wrangler dev",
+    "dev": "npm run build && wrangler dev",
     "dev:node": "cross-env NODE_ENV=development nodemon src/server.ts",
     "deploy": "wrangler deploy",
     "cf-typegen": "wrangler types",

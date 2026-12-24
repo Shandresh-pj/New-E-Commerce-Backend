@@ -11,6 +11,7 @@
  */
 
 import rateLimit from "express-rate-limit";
+import { WorkerStore } from "../utils/workerStore";
 
 export const razorpayRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,           // 15-minute rolling window
@@ -18,6 +19,7 @@ export const razorpayRateLimit = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: false,
+  store: new WorkerStore({ prefix: "razorpay:" }),
   handler: (req, res) => {
     console.warn(
       `[SECURITY] Razorpay rate-limit exceeded — IP: ${req.ip} | URL: ${req.originalUrl}`

@@ -20,10 +20,6 @@ import { ApiError } from "../exceptions/ApiError";
 export class RazorpayService {
   private razorpay: Razorpay | null = null;
 
-  constructor() {
-    this.init();
-  }
-
   private init() {
     const key_id     = process.env.RAZORPAY_KEY_ID;
     const key_secret = process.env.RAZORPAY_KEY_SECRET;
