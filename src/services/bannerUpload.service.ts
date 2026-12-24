@@ -1,13 +1,25 @@
 import fs from "fs";
 import path from "path";
-import crypto from "crypto";
-import type { OutputInfo } from "sharp";
 import multer, { FileFilterCallback } from "multer";
 import { Request } from "express";
-import { getUploadSubdir, buildPublicMediaUrl } from "../config/storage";
+import { UPLOADS_ROOT, buildPublicMediaUrl } from "../config/storage";
+import { isR2Available, putMediaObject } from "../config/r2";
+import {
+  verifyMagicBytes,
+  generateSafeFilename,
+  sanitizeOriginalName,
+  readImageDimensions,
+} from "../utils/fileValidation";
+
+const isWorkerRuntime =
+  (typeof navigator === "object" &&
+    navigator !== null &&
+    navigator.userAgent === "Cloudflare-Workers") ||
+  typeof (globalThis as any).WebSocketPair === "function";
 
 let cachedSharp: any | null | undefined;
 function getSharp(): any | null {
+  if (isWorkerRuntime) return null;
   if (cachedSharp !== undefined) return cachedSharp;
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -31,14 +43,6 @@ const ALLOWED_BANNER_MIMES: Record<string, string[]> = {
 };
 
 const DEFAULT_MAX_FILE_SIZE_MB = 5;
-
-const BANNER_UPLOAD_DIR = path.resolve(getUploadSubdir("images", "banners"));
-
-function ensureDir(): void {
-  if (!fs.existsSync(BANNER_UPLOAD_DIR)) {
-    fs.mkdirSync(BANNER_UPLOAD_DIR, { recursive: true });
-  }
-}
 
 export const bannerImageMulter = multer({
   storage: multer.memoryStorage(),
@@ -90,84 +94,111 @@ const VARIANT_DIMENSIONS: Record<"desktop" | "mobile" | "tablet", { width: numbe
 
 export class BannerUploadService {
   /**
-   * Optimizes an uploaded image buffer into WebP via sharp and stores it on disk
-   * (or returns the CDN-prefixed URL when BANNER_CDN_BASE_URL is configured).
-   * Never stores binary data in PostgreSQL.
+   * Validates image content via magic bytes and saves directly to Cloudflare R2
+   * (or local disk only when R2 is unavailable in Node.js dev).
+   * No native `sharp` dependency is used on Workers.
    */
   static async processAndSave(
     file: Express.Multer.File,
     variant: "desktop" | "mobile" | "tablet" = "desktop"
   ): Promise<OptimizedBannerAsset> {
-    ensureDir();
-
-    const target = VARIANT_DIMENSIONS[variant] || VARIANT_DIMENSIONS.desktop;
-    const uniqueId = `${Date.now()}-${crypto.randomBytes(12).toString("hex")}`;
-    const filename = `banner-${variant}-${uniqueId}.webp`;
-    const outputPath = path.resolve(path.join(BANNER_UPLOAD_DIR, filename));
-
-    // Path traversal defense
-    if (!outputPath.startsWith(BANNER_UPLOAD_DIR + path.sep)) {
-      throw Object.assign(new Error("Invalid upload destination path."), { statusCode: 400 });
+    if (!file || !Buffer.isBuffer(file.buffer) || file.buffer.length === 0) {
+      throw Object.assign(new Error("Uploaded image buffer is empty."), { statusCode: 400 });
     }
 
-    const sharp = getSharp();
-    if (!sharp) {
-      const fallbackExt = path.extname(file.originalname || "").toLowerCase() || ".bin";
-      const fallbackFilename = `banner-${variant}-${uniqueId}${fallbackExt}`;
-      const fallbackPath = path.resolve(path.join(BANNER_UPLOAD_DIR, fallbackFilename));
-      if (!fallbackPath.startsWith(BANNER_UPLOAD_DIR + path.sep)) {
-        throw Object.assign(new Error("Invalid upload destination path."), { statusCode: 400 });
-      }
-      await fs.promises.writeFile(fallbackPath, file.buffer);
-      const relUrl = `/uploads/images/banners/${fallbackFilename}`;
-      return {
-        variant,
-        url: buildPublicMediaUrl(relUrl),
-        filename: fallbackFilename,
-        width: target.width,
-        height: target.height,
-        sizeBytes: file.buffer.length,
-        format: fallbackExt.replace(/^\./, ""),
-        originalName: path.basename(file.originalname || fallbackFilename),
-      };
-    }
-
-    let optimized: OutputInfo;
-    try {
-      optimized = await sharp(file.buffer)
-        .rotate()
-        .resize({
-          width: target.width,
-          height: target.height,
-          fit: "inside",
-          withoutEnlargement: true,
-        })
-        .webp({ quality: 82 })
-        .toFile(outputPath);
-    } catch (err: any) {
-      try {
-        if (fs.existsSync(outputPath)) fs.unlinkSync(outputPath);
-      } catch {
-        // ignore cleanup errors
-      }
+    if (!verifyMagicBytes(file.buffer, file.mimetype)) {
       throw Object.assign(
-        new Error(`Invalid or corrupted image file: ${err?.message || "unable to decode image."}`),
+        new Error(`File content does not match declared image type '${file.mimetype}'.`),
         { statusCode: 400 }
       );
     }
 
-    const relativeUrl = `/uploads/images/banners/${filename}`;
-    const finalUrl = buildPublicMediaUrl(relativeUrl);
+    const target = VARIANT_DIMENSIONS[variant] || VARIANT_DIMENSIONS.desktop;
+    const ext = path.extname(file.originalname || "").toLowerCase() || ".bin";
+    const filename = generateSafeFilename(`banner-${variant}`, ext);
+    const r2Key = `images/banners/${filename}`;
+    const dims = readImageDimensions(file.buffer, file.mimetype);
+    const safeOriginal = sanitizeOriginalName(file.originalname || filename);
+
+    if (isWorkerRuntime || isR2Available()) {
+      await putMediaObject(r2Key, file.buffer, file.mimetype, {
+        customMetadata: { originalName: safeOriginal, variant },
+      });
+      const relativeUrl = `/uploads/images/banners/${filename}`;
+      return {
+        variant,
+        url: buildPublicMediaUrl(relativeUrl),
+        filename,
+        width: dims?.width ?? target.width,
+        height: dims?.height ?? target.height,
+        sizeBytes: file.buffer.length,
+        format: ext.replace(/^\./, ""),
+        originalName: safeOriginal,
+      };
+    }
+
+    // Node.js path: restore original sharp resize + WebP optimization to disk
+    const bannerDir = path.resolve(path.join(UPLOADS_ROOT, "images", "banners"));
+    if (!fs.existsSync(bannerDir)) {
+      fs.mkdirSync(bannerDir, { recursive: true });
+    }
+
+    const sharp = getSharp();
+    if (sharp) {
+      const webpName = generateSafeFilename(`banner-${variant}`, ".webp");
+      const webpPath = path.resolve(path.join(bannerDir, webpName));
+      if (!webpPath.startsWith(bannerDir + path.sep)) {
+        throw Object.assign(new Error("Invalid upload destination path."), { statusCode: 400 });
+      }
+      try {
+        const optimized = await sharp(file.buffer)
+          .rotate()
+          .resize({
+            width: target.width,
+            height: target.height,
+            fit: "inside",
+            withoutEnlargement: true,
+          })
+          .webp({ quality: 82 })
+          .toFile(webpPath);
+        return {
+          variant,
+          url: buildPublicMediaUrl(`/uploads/images/banners/${webpName}`),
+          filename: webpName,
+          width: optimized.width || target.width,
+          height: optimized.height || target.height,
+          sizeBytes: optimized.size || file.buffer.length,
+          format: optimized.format || "webp",
+          originalName: safeOriginal,
+        };
+      } catch (err: any) {
+        try {
+          if (fs.existsSync(webpPath)) fs.unlinkSync(webpPath);
+        } catch {
+          // ignore
+        }
+        throw Object.assign(
+          new Error(`Invalid or corrupted image file: ${err?.message || "unable to decode image."}`),
+          { statusCode: 400 }
+        );
+      }
+    }
+
+    const outputPath = path.resolve(path.join(bannerDir, filename));
+    if (!outputPath.startsWith(bannerDir + path.sep)) {
+      throw Object.assign(new Error("Invalid upload destination path."), { statusCode: 400 });
+    }
+    await fs.promises.writeFile(outputPath, file.buffer);
 
     return {
       variant,
-      url: finalUrl,
+      url: buildPublicMediaUrl(`/uploads/images/banners/${filename}`),
       filename,
-      width: optimized.width,
-      height: optimized.height,
-      sizeBytes: optimized.size,
-      format: optimized.format,
-      originalName: path.basename(file.originalname || filename),
+      width: dims?.width ?? target.width,
+      height: dims?.height ?? target.height,
+      sizeBytes: file.buffer.length,
+      format: ext.replace(/^\./, ""),
+      originalName: safeOriginal,
     };
   }
 }

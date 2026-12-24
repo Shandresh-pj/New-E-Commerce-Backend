@@ -13,13 +13,33 @@
 import rateLimit from "express-rate-limit";
 import { WorkerStore } from "../utils/workerStore";
 
+const isWorkerRuntime =
+  (typeof navigator === "object" &&
+    navigator !== null &&
+    navigator.userAgent === "Cloudflare-Workers") ||
+  typeof (globalThis as any).WebSocketPair === "function";
+
+function clientIpKey(req: any): string {
+  const cfIp = req.headers?.["cf-connecting-ip"];
+  if (typeof cfIp === "string" && cfIp.trim()) return cfIp.trim();
+  const xff = req.headers?.["x-forwarded-for"];
+  if (typeof xff === "string" && xff.trim()) return xff.split(",")[0].trim();
+  return req.ip || "unknown";
+}
+
 export const razorpayRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,           // 15-minute rolling window
   max: 30,                             // max 30 payment requests per IP per window
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: false,
-  store: new WorkerStore({ prefix: "razorpay:" }),
+  ...(isWorkerRuntime
+    ? {
+        store: new WorkerStore({ prefix: "razorpay:" }),
+        keyGenerator: clientIpKey,
+        validate: { keyGeneratorIpFallback: false },
+      }
+    : {}),
   handler: (req, res) => {
     console.warn(
       `[SECURITY] Razorpay rate-limit exceeded — IP: ${req.ip} | URL: ${req.originalUrl}`

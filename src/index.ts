@@ -10,6 +10,9 @@ import dataSource, {
 import { mountAllRoutes } from "./routes";
 import errorHandler from "./middleware/errorHandler";
 import authenticateMiddleware from "./middleware/authenticate.middleware";
+import { setMediaBucket, getMediaObject, isPrivateR2Key, normalizeR2Key } from "./config/r2";
+import { sniffSafeBinaryMime, extForSafeMime, generateSafeFilename } from "./utils/fileValidation";
+import { verifySignedMediaRequest } from "./utils/mediaSign";
 
 let env: any = {};
 
@@ -311,13 +314,21 @@ app.put(
         });
       }
 
-      const key = `uploads/${crypto.randomUUID()}`;
+      const detectedMime = sniffSafeBinaryMime(file);
+      if (!detectedMime) {
+        return res.status(400).json({
+          success: false,
+          message: "Unsupported or invalid file content.",
+        });
+      }
+
+      const ext = extForSafeMime(detectedMime);
+      const key = `uploads/${generateSafeFilename("media", ext)}`;
 
       await env.MEDIA_BUCKET.put(key, file, {
         httpMetadata: {
-          contentType:
-            req.get("Content-Type") ||
-            "application/octet-stream",
+          contentType: detectedMime,
+          cacheControl: "public, max-age=604800",
         },
       });
 
@@ -339,6 +350,64 @@ app.put(
     }
   }
 );
+
+// Public media serving from Cloudflare R2.
+// Private prefixes (chats/, documents/, invoices/) are ALWAYS blocked here and
+// must be fetched via their authenticated, permission-checked API routes.
+app.use("/uploads", async (req: Request, res: Response) => {
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    return res.status(405).json({ success: false, message: "Method not allowed" });
+  }
+
+  let decodedPath: string;
+  try {
+    decodedPath = decodeURIComponent(req.path || "");
+  } catch {
+    return res.status(400).json({ success: false, message: "Invalid file path encoding" });
+  }
+
+  const rawKey = decodedPath.replace(/^\/+/, "");
+  if (!rawKey || rawKey.includes("\0") || rawKey.includes("\\") || rawKey.split("/").some((s) => s === "..")) {
+    return res.status(403).json({ success: false, message: "Forbidden" });
+  }
+
+  const isPrivate = isPrivateR2Key(rawKey);
+  if (isPrivate && !verifySignedMediaRequest(rawKey, req.query.exp, req.query.sig)) {
+    return res.status(403).json({
+      success: false,
+      message: "Private file. A valid short-lived signed URL is required.",
+    });
+  }
+
+  const key = normalizeR2Key(rawKey);
+  // Try exact key first (e.g. `images/foo.png`), then legacy `images/<file>`,
+  // then `uploads/<file>` (for keys written by PUT /api/media/upload).
+  let obj = key ? await getMediaObject(key) : null;
+  if (!obj && !rawKey.includes("/")) {
+    const legacyImageKey = normalizeR2Key(`images/${rawKey}`);
+    if (legacyImageKey) obj = await getMediaObject(legacyImageKey);
+  }
+  if (!obj && !isPrivate) {
+    const uploadsPrefixedKey = normalizeR2Key(`uploads/${rawKey}`);
+    if (uploadsPrefixedKey) obj = await getMediaObject(uploadsPrefixedKey);
+  }
+
+  if (!obj) {
+    return res.status(404).json({ success: false, message: "File not found" });
+  }
+
+  const buf = Buffer.from(await obj.arrayBuffer());
+  res.setHeader("Content-Type", obj.httpMetadata?.contentType || "application/octet-stream");
+  res.setHeader(
+    "Cache-Control",
+    isPrivate ? "private, no-store" : (obj.httpMetadata?.cacheControl || "public, max-age=604800")
+  );
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  if (obj.httpEtag || obj.etag) res.setHeader("ETag", obj.httpEtag || obj.etag || "");
+  res.setHeader("Content-Length", String(buf.length));
+  if (req.method === "HEAD") return res.status(200).end();
+  return res.status(200).send(buf);
+});
 
 let dbInitPromise: Promise<void> | null = null;
 
@@ -406,6 +475,7 @@ app.use(errorHandler);
 let initialized = false;
 export function setupWorker(cfEnv: any): void {
   env = cfEnv || {};
+  setMediaBucket(env.MEDIA_BUCKET);
   if (!initialized) {
     initialized = true;
     app.listen(3000);

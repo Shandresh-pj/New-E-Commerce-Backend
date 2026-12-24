@@ -210,6 +210,7 @@ router.get("/chat/messages/:conversationId", authenticateMiddleware, (req, res) 
  *         description: Internal server error
  */
 router.post("/chat/upload", authenticateMiddleware, chatUpload, (req, res) => chatController.uploadFile(req, res));
+router.get("/chat/files/:filename", authenticateMiddleware, (req, res) => chatController.serveFile(req, res));
 
 /**
  * @swagger

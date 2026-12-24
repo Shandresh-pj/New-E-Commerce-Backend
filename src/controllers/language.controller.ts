@@ -75,8 +75,14 @@ export class LanguageController {
   static async getLanguages(req: Request, res: Response): Promise<void> {
     try {
       const fetchPromise = (async () => {
-        const languages = await LanguageController.langRepo.find({ order: { is_default: "DESC", name: "ASC" } });
-        return languages.length > 0 ? languages : DEFAULT_LANGUAGES;
+        // Insert-if-missing only when empty; never calls dataSource.synchronize().
+        let languages = await LanguageController.langRepo.find({ order: { is_default: "DESC", name: "ASC" } });
+        if (languages.length === 0) {
+          await LanguageController.langRepo.save(DEFAULT_LANGUAGES);
+          languages = await LanguageController.langRepo.find({ order: { is_default: "DESC", name: "ASC" } });
+          await LanguageController.seedDefaultTranslations();
+        }
+        return languages;
       })();
 
       const timeoutPromise = new Promise<any>((resolve) => setTimeout(() => resolve(null), 1500));
@@ -173,13 +179,11 @@ export class LanguageController {
       }
 
       const fetchPromise = (async () => {
-        const keys = await LanguageController.keyRepo.find();
+        // Insert-if-missing only when empty; never calls dataSource.synchronize().
+        let keys = await LanguageController.keyRepo.find();
         if (keys.length === 0) {
-          const fallbackDict: Record<string, string> = {};
-          for (const item of SEED_KEYS) {
-            fallbackDict[item.key] = (item as any)[langCode] || item.default_text;
-          }
-          return fallbackDict;
+          await LanguageController.seedDefaultTranslations();
+          keys = await LanguageController.keyRepo.find();
         }
 
         const values = await LanguageController.valRepo.find({
@@ -242,29 +246,16 @@ export class LanguageController {
 
   static async getTranslationMatrix(req: Request, res: Response): Promise<void> {
     try {
-      const keys = await LanguageController.keyRepo.find({ order: { group_name: "ASC", key_name: "ASC" } });
+      // Insert-if-missing only when empty; never calls dataSource.synchronize().
+      let keys = await LanguageController.keyRepo.find({ order: { group_name: "ASC", key_name: "ASC" } });
+      if (keys.length === 0) {
+        await LanguageController.seedDefaultTranslations();
+        keys = await LanguageController.keyRepo.find({ order: { group_name: "ASC", key_name: "ASC" } });
+      }
 
       let languages: any[] = await LanguageController.langRepo.find({ where: { is_active: true } });
       if (languages.length === 0) {
         languages = DEFAULT_LANGUAGES;
-      }
-
-      if (keys.length === 0) {
-        const matrix = SEED_KEYS.map((item, idx) => {
-          const translations: Record<string, string> = {};
-          languages.forEach((l: Language) => {
-            translations[l.code] = (item as any)[l.code] || (l.code === "en" ? item.default_text : "");
-          });
-          return {
-            id: idx + 1,
-            group_name: item.group,
-            key_name: item.key,
-            default_text: item.default_text,
-            translations,
-          };
-        });
-        res.json({ success: true, matrix, languages });
-        return;
       }
 
       const values = await LanguageController.valRepo.find();
@@ -404,6 +395,31 @@ export class LanguageController {
       res.json({ success: true, message: "Translation cache cleared. All clients will receive updated translations." });
     } catch (err: any) {
       res.status(500).json({ success: false, message: err.message || "Failed to publish translations" });
+    }
+  }
+
+  private static async seedDefaultTranslations(): Promise<void> {
+    for (const item of SEED_KEYS) {
+      let k = await LanguageController.keyRepo.findOne({ where: { key_name: item.key } });
+      if (!k) {
+        k = LanguageController.keyRepo.create({
+          group_name: item.group,
+          key_name: item.key,
+          default_text: item.default_text
+        });
+        await LanguageController.keyRepo.save(k);
+      }
+
+      for (const lang of ["ta", "hi", "ar"]) {
+        const text = (item as any)[lang];
+        if (text) {
+          let v = await LanguageController.valRepo.findOne({ where: { key_id: k.id, language_code: lang } });
+          if (!v) {
+            v = LanguageController.valRepo.create({ key_id: k.id, language_code: lang, translation_text: text });
+            await LanguageController.valRepo.save(v);
+          }
+        }
+      }
     }
   }
 }

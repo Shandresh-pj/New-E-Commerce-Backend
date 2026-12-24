@@ -118,7 +118,7 @@ export const redisClient: RedisClientType = new Proxy({} as RedisClientType, {
       }
     }
     const client = getRedisClient();
-    const value = Reflect.get(client, prop, receiver);
+    const value = Reflect.get(client, prop, client);
     return typeof value === "function" ? value.bind(client) : value;
   },
 });

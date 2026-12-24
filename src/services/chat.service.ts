@@ -4,6 +4,7 @@ import { ChatMessage, MessageMediaType } from "../entities/chat_message.entity";
 import { ChatParticipant } from "../entities/chat_participant.entity";
 import { User } from "../entities/user";
 import { Like, In } from "typeorm";
+import { stripMediaSignature, signPrivateMediaUrl } from "../utils/mediaSign";
 
 export class ChatService {
   private conversationRepo = dataSource.getRepository(ChatConversation);
@@ -196,6 +197,7 @@ export class ChatService {
     return {
       messages: messages.map((m: any) => ({
         ...m,
+        media_url: m.media_url ? signPrivateMediaUrl(m.media_url) : m.media_url,
         sender_name: m.sender ? m.sender.name : `User #${m.sender_id}`,
       })),
       total,
@@ -225,7 +227,8 @@ export class ChatService {
       content: data.content || null,
       encrypted_content: data.encrypted_content || null,
       iv_salt: data.iv_salt || null,
-      media_url: data.media_url || null,
+      // Persist only the unsigned path in DB; sign on every response.
+      media_url: data.media_url ? stripMediaSignature(data.media_url) : null,
       media_type: data.media_type || MessageMediaType.TEXT,
       file_name: data.file_name || null,
       file_size: data.file_size || null,
@@ -239,6 +242,7 @@ export class ChatService {
 
     return {
       ...savedMsg,
+      media_url: savedMsg.media_url ? signPrivateMediaUrl(savedMsg.media_url) : savedMsg.media_url,
       sender_name: sender ? sender.name : `User #${data.sender_id}`,
     };
   }

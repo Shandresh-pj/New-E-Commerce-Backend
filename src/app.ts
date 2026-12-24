@@ -20,6 +20,8 @@ import dataSource from "./config/database";
 import { redisClient } from "./config/redis";
 import { smtpStatus } from "./services/email.Provider";
 import { UPLOADS_ROOT, resolveSafeUploadPath, getStorageHealthStatus } from "./config/storage";
+import { isPrivateR2Key } from "./config/r2";
+import { verifySignedMediaRequest } from "./utils/mediaSign";
 
 const app = express();
 
@@ -178,6 +180,16 @@ app.use(
     }
 
     const cleanPath = decodedPath.replace(/^\/+/, "");
+    // Enforce short-lived signed URLs for private folders on Node too (matches Workers).
+    if (isPrivateR2Key(cleanPath)) {
+      if (!verifySignedMediaRequest(cleanPath, req.query.exp, req.query.sig)) {
+        res.status(403).json({ success: false, message: "Forbidden: valid signed URL required." });
+        return;
+      }
+      res.setHeader("Cache-Control", "private, no-store");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+    }
+
     if (
       !cleanPath.startsWith("images/") &&
       !cleanPath.startsWith("videos/") &&
