@@ -184,11 +184,13 @@ export class EmployeeDocumentController {
           }
 
           const userCompanyId = Number(user.companyId ?? user.company_id ?? 0);
-          const userType = String(user.userType || user.user_type || "").toUpperCase();
+          const userType = String(user.userType || user.user_type || "").trim().toLowerCase();
           const isCompanyAdmin =
             userCompanyId > 0 &&
             userCompanyId === Number(doc.company_id) &&
-            [UserType.SUPER_ADMIN, UserType.ADMIN, UserType.BRANCH_MANAGER].map(String).includes(userType);
+            [UserType.SUPER_ADMIN, UserType.ADMIN, UserType.BRANCH_MANAGER]
+              .map((r) => String(r).toLowerCase())
+              .includes(userType);
 
           let isOwner = false;
           if (!isCompanyAdmin && user.email) {

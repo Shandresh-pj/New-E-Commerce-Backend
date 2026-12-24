@@ -439,6 +439,7 @@ const SKIP_DB_PREFIXES = [
   "/api/health",
   "/api/storage/status",
   "/api/media/upload",
+  "/api/media/presign",
   "/api/v1/pjsv",
 ];
 

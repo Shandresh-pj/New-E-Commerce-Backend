@@ -14,11 +14,16 @@ export interface R2PutOptionsLike {
   customMetadata?: Record<string, string>;
 }
 
+export interface R2GetOptionsLike {
+  range?: { offset?: number; length?: number; suffix?: number };
+}
+
 export interface R2ObjectLike {
   key: string;
   size: number;
   etag?: string;
   httpEtag?: string;
+  body?: ReadableStream | null;
   httpMetadata?: {
     contentType?: string;
     cacheControl?: string;
@@ -28,11 +33,18 @@ export interface R2ObjectLike {
   arrayBuffer(): Promise<ArrayBuffer>;
 }
 
+export interface R2ListResultLike {
+  objects: Array<{ key: string; size: number; uploaded: Date }>;
+  truncated: boolean;
+  cursor?: string;
+}
+
 export interface R2BucketLike {
   put(key: string, value: ArrayBuffer | ArrayBufferView | string | ReadableStream | Blob, options?: R2PutOptionsLike): Promise<unknown>;
-  get(key: string): Promise<R2ObjectLike | null>;
+  get(key: string, options?: R2GetOptionsLike): Promise<R2ObjectLike | null>;
   head(key: string): Promise<{ key: string; size: number; httpMetadata?: { contentType?: string } } | null>;
   delete(keys: string | string[]): Promise<void>;
+  list?(options?: { prefix?: string; limit?: number; cursor?: string }): Promise<R2ListResultLike>;
 }
 
 let mediaBucket: R2BucketLike | null = null;
@@ -45,12 +57,14 @@ export const ALLOWED_R2_PREFIXES = [
   "chats/",
   "invoices/",
   "uploads/",
+  "tmp-uploads/",
 ] as const;
 
 export const PRIVATE_R2_PREFIXES = [
   "chats/",
   "documents/",
   "invoices/",
+  "tmp-uploads/",
 ] as const;
 
 export function setMediaBucket(bucket: unknown): void {

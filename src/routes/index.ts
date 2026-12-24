@@ -29,6 +29,7 @@ import healthcareRoutes from "./healthcare.Routes";
 import invoiceRoutes from "./invoice.Routes";
 import languageRoutes from "./language.Routes";
 import leaveRoutes from "./leave.routes";
+import mediaUploadRoutes from "./mediaUpload.Routes";
 import menuRoutes from "./menu.Routes";
 import mobilityRoutes from "./mobility.Routes";
 import orderRoutes from "./order.Routes";
@@ -88,6 +89,7 @@ const ALL_ROUTES: Array<Router | undefined> = [
   invoiceRoutes,
   languageRoutes,
   leaveRoutes,
+  mediaUploadRoutes,
   menuRoutes,
   mobilityRoutes,
   orderRoutes,
