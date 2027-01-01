@@ -128,8 +128,53 @@ export class DthController {
   // ── Signal Refresh & Customer Recharge ─────────────────────────────────────
   async refreshSignal(req: any, res: Response, next: NextFunction) {
     try {
-      const data = await dthService.refreshSignal(getUserId(req), req.body);
-      return res.status(200).json({ success: true, message: data.message, data });
+      const data = await dthService.refreshSignal(
+        getUserId(req),
+        req.body,
+        getIdempotencyKey(req)
+      );
+      const isOk =
+        data.status === "EXECUTED" ||
+        data.status === "ACCEPTED" ||
+        data.status === "PENDING" ||
+        data.status === "SUBMITTED";
+      return res.status(200).json({ success: isOk, status: data.status, message: data.message, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async listSignalRefreshHistory(req: any, res: Response, next: NextFunction) {
+    try {
+      const limit = Number(req.query.limit || 10);
+      const role = String(req.user?.userType || "");
+      const isAdmin = role === "Admin" || role === "Super_Admin";
+      const data = await dthService.listSignalRefreshHistory(getUserId(req), limit, isAdmin);
+      return res.status(200).json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async getSignalRefreshStatus(req: any, res: Response, next: NextFunction) {
+    try {
+      const role = String(req.user?.userType || "");
+      const isAdmin = role === "Admin" || role === "Super_Admin";
+      const data = await dthService.getSignalRefreshStatus(
+        getUserId(req),
+        String(req.params.refreshId),
+        isAdmin
+      );
+      return res.status(200).json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async getSignalProvidersHealth(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = dthService.getSignalProvidersHealth();
+      return res.status(200).json({ success: true, data });
     } catch (err) {
       next(err);
     }

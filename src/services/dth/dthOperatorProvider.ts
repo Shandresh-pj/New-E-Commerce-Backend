@@ -1,6 +1,8 @@
 import { DthOperatorId } from "./dth.constants";
 import {
   DthDataSource,
+  DthRefreshStatus,
+  DthRefreshType,
   IDthProviderAdapter,
   ProviderSignalResult,
 } from "./providers/dth-provider.interface";
@@ -38,6 +40,9 @@ export interface OperatorRechargeResult {
 
 export interface OperatorSignalResult {
   confirmed: boolean;
+  status: DthRefreshStatus;
+  providerRef?: string | null;
+  providerId: string;
   isSimulated: boolean;
   message: string;
 }
@@ -57,6 +62,8 @@ export interface IDthOperatorProvider {
   refreshSignal(input: {
     subscriberId: string;
     operatorId: DthOperatorId;
+    refreshType?: DthRefreshType;
+    idempotencyKey?: string;
   }): Promise<OperatorSignalResult>;
 }
 
@@ -124,10 +131,15 @@ class LegacyOperatorProviderFacade implements IDthOperatorProvider {
   async refreshSignal(input: {
     subscriberId: string;
     operatorId: DthOperatorId;
+    refreshType?: DthRefreshType;
+    idempotencyKey?: string;
   }): Promise<OperatorSignalResult> {
     const res: ProviderSignalResult = await this.adapter.refreshSignal(input);
     return {
       confirmed: res.confirmed,
+      status: res.status,
+      providerRef: res.providerRef || null,
+      providerId: res.providerId,
       isSimulated: res.isSimulated,
       message: res.message,
     };

@@ -62,6 +62,21 @@ function cleanText(val: any): string | null {
   return s;
 }
 
+function pickFirstText(obj: any, keys: string[]): string | null {
+  if (!obj || typeof obj !== "object") return null;
+  for (const key of keys) {
+    const val = cleanText(obj[key]);
+    if (val !== null) return val;
+  }
+  return null;
+}
+
+function isLikelyPhoneNumber(val: string | null): boolean {
+  if (!val) return false;
+  const digits = val.replace(/\D/g, "");
+  return digits.length >= 10 && digits.length <= 12 && /^[0-9+\-\s]+$/.test(val);
+}
+
 function parseNumberOrNull(val: any): number | null {
   const s = cleanText(val);
   if (s === null) return null;
@@ -199,6 +214,8 @@ export class Way2ApiProvider implements IDthProviderAdapter {
     executeRecharge: false,
     checkTransactionStatus: false,
     refreshSignal: false,
+    supportedRefreshTypes: [],
+    refreshStatusTracking: false,
   };
 
   private get baseUrl(): string {
@@ -346,37 +363,73 @@ export class Way2ApiProvider implements IDthProviderAdapter {
 
     recordSuccess(fetchedAt);
 
-    const rawStatus = cleanText(rec.status);
-    const rawBalance = parseNumberOrNull(rec.balance);
-    const rawMonthly = parseNumberOrNull(rec.monthly_amount);
-    const rawLastAmt = parseNumberOrNull(rec.last_recharge_amount);
+    const rawStatus = pickFirstText(rec, ["status", "account_status", "box_status", "connection_status"]);
+    const rawBalance = parseNumberOrNull(
+      pickFirstText(rec, ["balance", "current_balance", "wallet_balance", "amount"])
+    );
+    const rawMonthly = parseNumberOrNull(
+      pickFirstText(rec, ["monthly_amount", "monthly_recharge", "monthly_pack_amount", "monthly", "pack_amount"])
+    );
+    const rawLastAmt = parseNumberOrNull(
+      pickFirstText(rec, ["last_recharge_amount", "last_payment_amount", "recharge_amount", "lastRechargeAmount"])
+    );
+    const rawLastDate = pickFirstText(rec, [
+      "last_recharge_date",
+      "last_payment_date",
+      "recharge_date",
+      "lastRechargeDate",
+    ]);
+    const rawPlan = pickFirstText(rec, [
+      "plan",
+      "plan_name",
+      "current_plan",
+      "package_name",
+      "pack_name",
+      "plan_details",
+      "active_plan",
+    ]);
+    const rawMobile = pickFirstText(rec, [
+      "registered_mobile",
+      "mobile",
+      "rmn",
+      "phone",
+      "contact_number",
+    ]);
+    const rawDistrictCandidate = pickFirstText(rec, ["district", "dist"]);
+    // Way2API occasionally places the registered mobile number into `district` for Airtel DTH.
+    const rawDistrict =
+      rawDistrictCandidate &&
+      !isLikelyPhoneNumber(rawDistrictCandidate) &&
+      rawDistrictCandidate !== rawMobile
+        ? rawDistrictCandidate
+        : null;
 
     return {
       subscriberId: cleanText(rec.dth_number) || digits,
       operatorId: resolvedOp,
-      providerCustomerId: cleanText(rec.customer_id),
+      providerCustomerId: pickFirstText(rec, ["customer_id", "subscriber_id", "vc_number", "smart_card"]),
       providerOrderId: orderId,
-      customerName: cleanText(rec.name),
-      // Preserve Way2API masked mobile directly (never claim masked value is a full verified mobile number).
-      mobileMasked: cleanText(rec.registered_mobile),
-      address: cleanText(rec.address),
-      city: cleanText(rec.city),
-      district: cleanText(rec.district),
-      state: cleanText(rec.state),
-      pinCode: cleanText(rec.pin_code),
-      vcNumber: cleanText(rec.dth_number),
-      stbModel: null,
+      customerName: pickFirstText(rec, ["name", "customer_name", "subscriber_name"]),
+      // Preserve Way2API masked/registered mobile directly.
+      mobileMasked: rawMobile,
+      address: pickFirstText(rec, ["address", "full_address", "installation_address"]),
+      city: pickFirstText(rec, ["city", "town", "village"]),
+      district: rawDistrict,
+      state: pickFirstText(rec, ["state", "state_name"]),
+      pinCode: pickFirstText(rec, ["pin_code", "pincode", "postal_code"]),
+      vcNumber: pickFirstText(rec, ["vc_number", "dth_number", "smart_card"]),
+      stbModel: pickFirstText(rec, ["stb_model", "model", "box_type"]),
       accountStatus: rawStatus,
       boxStatus: mapWay2ApiBoxStatus(rawStatus),
       signalQuality: null,
       balance: rawBalance,
-      validUntil: cleanText(rec.next_recharge_date),
-      switchOffDate: cleanText(rec.switch_off_date),
+      validUntil: pickFirstText(rec, ["next_recharge_date", "expiry_date", "valid_until", "due_date"]),
+      switchOffDate: pickFirstText(rec, ["switch_off_date", "deactivation_date"]),
       monthlyBurn: rawMonthly,
-      activePackName: cleanText(rec.plan),
+      activePackName: rawPlan,
       addonCount: null,
-      channelCount: null,
-      lastRechargeDate: cleanText(rec.last_recharge_date),
+      channelCount: parseNumberOrNull(pickFirstText(rec, ["channel_count", "channels"])),
+      lastRechargeDate: rawLastDate,
       lastRechargeAmount: rawLastAmt,
       recommendedAmount: rawMonthly,
       rawFieldsPresent,
@@ -519,9 +572,12 @@ export class Way2ApiProvider implements IDthProviderAdapter {
   async refreshSignal(): Promise<ProviderSignalResult> {
     return {
       confirmed: false,
+      status: "UNSUPPORTED",
+      providerRef: null,
       isSimulated: false,
       providerId: this.providerId,
-      message: "Heavy signal refresh is not supported by Way2API DTH Advance Information.",
+      message:
+        "This operator does not support signal refresh through the connected provider (Way2API DTH Advance Information is lookup/plans only).",
     };
   }
 }

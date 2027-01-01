@@ -16,6 +16,20 @@ export type DthErrorCode =
   | "RATE_LIMITED"
   | "INTERNAL_SERVER_ERROR";
 
+export type DthRefreshType = "quick" | "heavy" | "stb_reset";
+
+export type DthRefreshStatus =
+  | "NOT_CONFIGURED"
+  | "UNSUPPORTED"
+  | "VALIDATION_FAILED"
+  | "SUBMITTED"
+  | "ACCEPTED"
+  | "PENDING"
+  | "EXECUTED"
+  | "FAILED"
+  | "TIMEOUT"
+  | "UNKNOWN";
+
 export interface DthProviderCapabilities {
   detectOperator: boolean;
   lookupSubscriber: boolean;
@@ -27,6 +41,8 @@ export interface DthProviderCapabilities {
   executeRecharge: boolean;
   checkTransactionStatus: boolean;
   refreshSignal: boolean;
+  supportedRefreshTypes?: DthRefreshType[];
+  refreshStatusTracking?: boolean;
 }
 
 export interface ProviderDetectionResult {
@@ -167,9 +183,22 @@ export interface ProviderTxStatusResult {
 
 export interface ProviderSignalResult {
   confirmed: boolean;
+  status: DthRefreshStatus;
+  refreshType?: DthRefreshType;
+  providerRef?: string | null;
   isSimulated: boolean;
   message: string;
   providerId: DthProviderId;
+  rawStatus?: string | null;
+}
+
+export interface ProviderRefreshStatusResult {
+  supported: boolean;
+  status: DthRefreshStatus;
+  providerRef: string | null;
+  message: string;
+  providerId: DthProviderId;
+  checkedAt: string;
 }
 
 export interface IDthProviderAdapter {
@@ -210,7 +239,14 @@ export interface IDthProviderAdapter {
   refreshSignal(input: {
     subscriberId: string;
     operatorId: DthOperatorId;
+    refreshType?: DthRefreshType;
+    idempotencyKey?: string;
   }): Promise<ProviderSignalResult>;
+  getRefreshStatus?(input: {
+    providerRef: string;
+    subscriberId: string;
+    operatorId: DthOperatorId;
+  }): Promise<ProviderRefreshStatusResult>;
 }
 
 export function getProviderTimeoutMs(): number {

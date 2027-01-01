@@ -93,12 +93,23 @@ export class DthSignalRefreshDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^[0-9]{9,11}$/)
+  @Matches(/^[0-9]{9,13}$/, { message: "Subscriber ID must be 9 to 13 digits" })
   subscriberId?: string;
 
   @IsOptional()
   @IsIn(DTH_OPERATOR_IDS)
   operatorId?: string;
+
+  @IsOptional()
+  @IsIn(["quick", "heavy", "stb_reset"], {
+    message: "refreshType must be quick, heavy, or stb_reset",
+  })
+  refreshType?: "quick" | "heavy" | "stb_reset";
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  ticketCode?: string;
 }
 
 export class DthCustomerRechargeDto {

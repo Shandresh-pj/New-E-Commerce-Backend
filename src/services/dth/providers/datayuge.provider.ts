@@ -121,6 +121,8 @@ export class DatayugeProvider implements IDthProviderAdapter {
       executeRecharge: false,
       checkTransactionStatus: false,
       refreshSignal: false,
+      supportedRefreshTypes: [],
+      refreshStatusTracking: false,
     };
   }
 
@@ -439,9 +441,12 @@ export class DatayugeProvider implements IDthProviderAdapter {
   async refreshSignal(): Promise<ProviderSignalResult> {
     return {
       confirmed: false,
+      status: "UNSUPPORTED",
+      providerRef: null,
       isSimulated: false,
       providerId: this.providerId,
-      message: "Heavy signal refresh is not supported by Datayuge DTH API.",
+      message:
+        "This operator does not support signal refresh through the connected provider (Datayuge DTH API is lookup/plans only).",
     };
   }
 }

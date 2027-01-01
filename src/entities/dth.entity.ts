@@ -15,6 +15,18 @@ export type DthTicketStatus = "Open" | "In Progress" | "Resolved";
 export type DthWalletTxnType = "topup" | "recharge_debit" | "commission_credit" | "refund";
 export type DthPaymentPurpose = "customer_recharge" | "dealer_wallet_topup" | "pack_change";
 export type DthPaymentStatus = "created" | "verified" | "failed" | "refunded";
+export type DthRefreshLogType = "quick" | "heavy" | "stb_reset";
+export type DthRefreshLogStatus =
+  | "NOT_CONFIGURED"
+  | "UNSUPPORTED"
+  | "VALIDATION_FAILED"
+  | "SUBMITTED"
+  | "ACCEPTED"
+  | "PENDING"
+  | "EXECUTED"
+  | "FAILED"
+  | "TIMEOUT"
+  | "UNKNOWN";
 
 // ── 1. DTH Connections (Customer/Dealer linked TVs) ──────────────────────────
 @Entity("dth_connections")
@@ -442,4 +454,71 @@ export class DthPayment extends AbstractBaseEntity {
 
   @Column({ type: "json", nullable: true })
   metadata!: Record<string, any> | null;
+}
+
+// ── 10. DTH Signal Refresh Audit Log (Real status tracking, never fake) ──────
+@Entity("dth_signal_refresh_logs")
+@Index(["user_id"])
+@Index(["dealer_user_id"])
+@Index(["operatorId", "subscriberId"])
+@Index(["idempotencyKey"])
+export class DthSignalRefreshLog extends AbstractBaseEntity {
+  @Column({ type: "varchar", length: 64, unique: true })
+  refreshCode!: string;
+
+  @Column({ type: "int" })
+  user_id!: number;
+
+  @ManyToOne(() => User, { onDelete: "CASCADE" })
+  @JoinColumn({ name: "user_id" })
+  user!: User;
+
+  @Column({ type: "int", nullable: true })
+  dealer_user_id!: number | null;
+
+  @Column({ type: "int", nullable: true })
+  connection_id!: number | null;
+
+  @ManyToOne(() => DthConnection, { nullable: true, onDelete: "SET NULL" })
+  @JoinColumn({ name: "connection_id" })
+  connection!: DthConnection | null;
+
+  @Column({ type: "varchar", length: 32 })
+  subscriberId!: string;
+
+  @Column({ type: "varchar", length: 32 })
+  operatorId!: string;
+
+  @Column({ type: "varchar", length: 24, default: "heavy" })
+  refreshType!: DthRefreshLogType;
+
+  @Column({ type: "varchar", length: 64 })
+  providerName!: string;
+
+  @Column({ type: "varchar", length: 120, nullable: true })
+  providerRef!: string | null;
+
+  @Column({ type: "varchar", length: 32, default: "UNKNOWN" })
+  status!: DthRefreshLogStatus;
+
+  @Column({ type: "boolean", default: false })
+  isSimulated!: boolean;
+
+  @Column({ type: "varchar", length: 120, nullable: true })
+  idempotencyKey!: string | null;
+
+  @Column({ type: "varchar", length: 40, nullable: true })
+  ticketCode!: string | null;
+
+  @Column({ type: "text", nullable: true })
+  failureReason!: string | null;
+
+  @Column({ type: "varchar", length: 40 })
+  requestedAt!: string;
+
+  @Column({ type: "varchar", length: 40, nullable: true })
+  respondedAt!: string | null;
+
+  @Column({ type: "varchar", length: 40, nullable: true })
+  completedAt!: string | null;
 }

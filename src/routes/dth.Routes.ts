@@ -64,6 +64,19 @@ const dthAuthLimiter = rateLimit({
   },
 });
 
+const dthRefreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      success: false,
+      message: "Too many signal refresh requests. Please wait before retrying.",
+    });
+  },
+});
+
 const noStore = (_req: Request, res: Response, next: NextFunction) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
   next();
@@ -436,11 +449,36 @@ router.put(
  */
 router.post(
   "/dth/signal/refresh",
+  dthRefreshLimiter,
   noStore,
   authenticateMiddleware,
-  authorize({ roles: DTH_ALL_ROLES }),
+  authorize({ roles: [UserType.DTH_DEALER] }),
   validate(DthSignalRefreshDto),
   dthController.refreshSignal.bind(dthController)
+);
+
+router.get(
+  "/dth/signal/refresh/history",
+  noStore,
+  authenticateMiddleware,
+  authorize({ roles: DTH_DEALER_ROLES }),
+  dthController.listSignalRefreshHistory.bind(dthController)
+);
+
+router.get(
+  "/dth/signal/refresh/:refreshId/status",
+  noStore,
+  authenticateMiddleware,
+  authorize({ roles: DTH_DEALER_ROLES }),
+  dthController.getSignalRefreshStatus.bind(dthController)
+);
+
+router.get(
+  "/dth/signal/providers/health",
+  noStore,
+  authenticateMiddleware,
+  authorize({ roles: DTH_DEALER_ROLES }),
+  dthController.getSignalProvidersHealth.bind(dthController)
 );
 
 /**

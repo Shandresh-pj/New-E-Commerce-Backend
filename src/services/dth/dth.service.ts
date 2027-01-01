@@ -12,6 +12,9 @@ import {
   DthDealerProfile,
   DthPack,
   DthPayment,
+  DthRefreshLogStatus,
+  DthRefreshLogType,
+  DthSignalRefreshLog,
   DthTicket,
   DthTransaction,
   DthWalletTransaction,
@@ -38,6 +41,8 @@ import { deleteDthCache, getDthCache, setDthCache } from "./dthCache.service";
 import {
   DthDataSource,
   DthErrorCode,
+  DthRefreshStatus,
+  DthRefreshType,
   ProviderPlansResult,
   ProviderSubscriberDetails,
 } from "./providers/dth-provider.interface";
@@ -448,69 +453,348 @@ export class DthService {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // 4. SIGNAL REFRESH
+  // 4. SIGNAL REFRESH (Honest status engine + DB audit + ZERO fake signal %)
   // ═══════════════════════════════════════════════════════════════════════════
+  private serializeRefreshLog(log: DthSignalRefreshLog) {
+    return {
+      refreshId: log.refreshCode,
+      id: log.id,
+      subscriberId: log.subscriberId,
+      operatorId: log.operatorId as DthOperatorId,
+      refreshType: log.refreshType as DthRefreshType,
+      providerName: log.providerName,
+      providerRef: log.providerRef || null,
+      status: log.status as DthRefreshStatus,
+      isSimulated: Boolean(log.isSimulated),
+      ticketCode: log.ticketCode || null,
+      failureReason: log.failureReason || null,
+      requestedAt: log.requestedAt,
+      respondedAt: log.respondedAt || null,
+      completedAt: log.completedAt || null,
+    };
+  }
+
   async refreshSignal(
     userId: number,
-    input: { connectionId?: number; subscriberId?: string; operatorId?: string }
+    input: {
+      connectionId?: number;
+      subscriberId?: string;
+      operatorId?: string;
+      refreshType?: DthRefreshType;
+      ticketCode?: string;
+    },
+    idempotencyKey?: string
   ) {
-    const provider = getDthOperatorProvider();
+    const adapter = getDthProviderAdapter();
+    const logRepo = dataSource.getRepository(DthSignalRefreshLog);
+    const refreshType: DthRefreshType = input.refreshType || "heavy";
+    const ticketCode = input.ticketCode ? String(input.ticketCode).trim().slice(0, 40) : null;
     const nowIso = new Date().toISOString();
+    const cleanIdem = idempotencyKey?.trim() || "";
+    const lockKey = cleanIdem ? `dth:signal_refresh:${userId}:${cleanIdem}` : "";
+
+    // Idempotency replay protection (prevents duplicate STB refresh pings)
+    if (cleanIdem) {
+      const existing = await logRepo.findOne({
+        where: { user_id: userId, idempotencyKey: cleanIdem },
+      });
+      if (existing) {
+        return {
+          ...this.serializeRefreshLog(existing),
+          idempotentReplay: true,
+          supportedRefreshTypes: adapter.capabilities.supportedRefreshTypes || [],
+          message:
+            existing.failureReason ||
+            `Existing refresh request (${existing.status}) returned (idempotent replay).`,
+        };
+      }
+      const acquired = await setIdempotencyKey(lockKey, 120);
+      if (!acquired) {
+        throw new ApiError(409, "A duplicate refresh request is already in progress.");
+      }
+    }
+
+    try {
+
+    let subscriberId = "";
+    let operatorId: DthOperatorId | null = null;
+    let connectionEntity: DthConnection | null = null;
+    let lookupEntity: DthDealerLookup | null = null;
+    let dealerUserId: number | null = null;
 
     if (input.connectionId) {
-      const repo = dataSource.getRepository(DthConnection);
-      const conn = await repo.findOne({ where: { id: input.connectionId, user_id: userId } });
-      if (!conn) throw new ApiError(404, "DTH connection not found");
-
-      const providerRes = await provider.refreshSignal({
-        subscriberId: conn.subscriberId,
-        operatorId: conn.operatorId as DthOperatorId,
+      const connRepo = dataSource.getRepository(DthConnection);
+      connectionEntity = await connRepo.findOne({
+        where: { id: input.connectionId, user_id: userId },
       });
-      if (!providerRes.confirmed) {
-        throw new ApiError(502, providerRes.message || "Signal refresh failed at operator");
+      if (!connectionEntity) {
+        throw new ApiError(404, "DTH connection not found");
       }
+      subscriberId = connectionEntity.subscriberId.replace(/\D/g, "");
+      operatorId = connectionEntity.operatorId as DthOperatorId;
+    } else if (input.subscriberId && input.operatorId) {
+      subscriberId = input.subscriberId.replace(/\D/g, "");
+      operatorId = input.operatorId as DthOperatorId;
+      dealerUserId = userId;
+      const spec = DTH_OPERATOR_MAP[operatorId];
+      if (!spec) {
+        throw new ApiError(400, "Invalid DTH operator");
+      }
+      if (subscriberId.length < spec.minLength || subscriberId.length > spec.maxLength) {
+        throw new ApiError(
+          400,
+          `Subscriber ID for ${spec.name} must be ${spec.minLength}${spec.minLength === spec.maxLength ? "" : `-${spec.maxLength}`} digits.`
+        );
+      }
+      lookupEntity = await dataSource.getRepository(DthDealerLookup).findOne({
+        where: { dealer_user_id: userId, operatorId, subscriberId },
+      });
+    } else {
+      throw new ApiError(400, "Provide connectionId or subscriberId + operatorId");
+    }
 
-      conn.lastSignalRefresh = nowIso;
-      conn.signalQuality = Math.min(98, Math.max(conn.signalQuality, 84));
-      await repo.save(conn);
+    const supportedTypes = adapter.capabilities.supportedRefreshTypes || [];
+    const providerCanRefresh = Boolean(adapter.capabilities.refreshSignal);
+    const modeSupported = supportedTypes.length === 0 ? false : supportedTypes.includes(refreshType);
+    const refreshCode = makeRef("REF");
 
+    // Persist audit row even when provider is NOT_CONFIGURED or UNSUPPORTED.
+    const log = logRepo.create({
+      refreshCode,
+      user_id: userId,
+      dealer_user_id: dealerUserId,
+      connection_id: connectionEntity ? connectionEntity.id : null,
+      subscriberId,
+      operatorId,
+      refreshType: refreshType as DthRefreshLogType,
+      providerName: adapter.displayName,
+      providerRef: null,
+      status: "SUBMITTED" as DthRefreshLogStatus,
+      isSimulated: !adapter.isLive && adapter.providerId === "sandbox",
+      idempotencyKey: cleanIdem || null,
+      ticketCode,
+      failureReason: null,
+      requestedAt: nowIso,
+      respondedAt: null,
+      completedAt: null,
+    });
+
+    if (adapter.providerId === "unconfigured") {
+      const msg = "Real refresh integration is not configured for this operator.";
+      log.status = "NOT_CONFIGURED";
+      log.failureReason = msg;
+      log.respondedAt = new Date().toISOString();
+      log.completedAt = log.respondedAt;
+      await logRepo.save(log);
       return {
-        connection: this.serializeConnection(conn),
-        message: providerRes.message,
-        isSimulated: providerRes.isSimulated,
+        ...this.serializeRefreshLog(log),
+        supportedRefreshTypes: supportedTypes,
+        message: msg,
+        connection: connectionEntity ? this.serializeConnection(connectionEntity) : undefined,
+        customer: lookupEntity ? this.serializeDealerCustomer(lookupEntity) : null,
       };
     }
 
-    if (input.subscriberId && input.operatorId) {
-      const digits = input.subscriberId.replace(/\D/g, "");
-      const opId = input.operatorId as DthOperatorId;
-      const lookupRepo = dataSource.getRepository(DthDealerLookup);
-      const lookup = await lookupRepo.findOne({
-        where: { dealer_user_id: userId, operatorId: opId, subscriberId: digits },
-      });
-
-      const providerRes = await provider.refreshSignal({
-        subscriberId: digits,
-        operatorId: opId,
-      });
-      if (!providerRes.confirmed) {
-        throw new ApiError(502, providerRes.message || "Signal refresh failed at operator");
-      }
-
-      if (lookup) {
-        lookup.lastSignalRefresh = nowIso;
-        lookup.signalQuality = Math.min(98, Math.max(lookup.signalQuality, 84));
-        await lookupRepo.save(lookup);
-      }
-
+    if (!providerCanRefresh || !modeSupported) {
+      const msg = `This operator does not support '${refreshType}' refresh through the connected provider (${adapter.displayName}).`;
+      log.status = "UNSUPPORTED";
+      log.failureReason = msg;
+      log.respondedAt = new Date().toISOString();
+      log.completedAt = log.respondedAt;
+      await logRepo.save(log);
       return {
-        customer: lookup ? this.serializeDealerCustomer(lookup) : null,
-        message: providerRes.message,
-        isSimulated: providerRes.isSimulated,
+        ...this.serializeRefreshLog(log),
+        supportedRefreshTypes: supportedTypes,
+        message: msg,
+        connection: connectionEntity ? this.serializeConnection(connectionEntity) : undefined,
+        customer: lookupEntity ? this.serializeDealerCustomer(lookupEntity) : null,
       };
     }
 
-    throw new ApiError(400, "Provide connectionId or subscriberId + operatorId");
+    // Call authorized provider adapter (or opt-in sandbox simulator).
+    const providerRes = await adapter.refreshSignal({
+      subscriberId,
+      operatorId,
+      refreshType,
+      idempotencyKey: cleanIdem || refreshCode,
+    });
+
+    const respondedAt = new Date().toISOString();
+    log.status = providerRes.status;
+    log.providerRef = providerRes.providerRef || null;
+    log.isSimulated = Boolean(providerRes.isSimulated);
+    log.respondedAt = respondedAt;
+    if (
+      providerRes.status === "EXECUTED" ||
+      providerRes.status === "FAILED" ||
+      providerRes.status === "TIMEOUT" ||
+      providerRes.status === "NOT_CONFIGURED" ||
+      providerRes.status === "UNSUPPORTED"
+    ) {
+      log.completedAt = respondedAt;
+    }
+    if (
+      providerRes.status === "FAILED" ||
+      providerRes.status === "TIMEOUT" ||
+      providerRes.status === "NOT_CONFIGURED" ||
+      providerRes.status === "UNSUPPORTED"
+    ) {
+      log.failureReason = providerRes.message;
+    }
+    await logRepo.save(log);
+
+    // Update lastSignalRefresh timestamp ONLY when provider accepted/executed (NEVER fabricate signalQuality!).
+    if (
+      providerRes.status === "ACCEPTED" ||
+      providerRes.status === "PENDING" ||
+      providerRes.status === "EXECUTED"
+    ) {
+      if (connectionEntity) {
+        connectionEntity.lastSignalRefresh = respondedAt;
+        await dataSource.getRepository(DthConnection).save(connectionEntity);
+      }
+      if (lookupEntity) {
+        lookupEntity.lastSignalRefresh = respondedAt;
+        await dataSource.getRepository(DthDealerLookup).save(lookupEntity);
+      }
+    }
+
+    // Link outcome to support ticket when ticketCode is provided (never fakes EXECUTED)
+    if (ticketCode) {
+      const ticketRepo = dataSource.getRepository(DthTicket);
+      const ticket = await ticketRepo.findOne({ where: { ticketCode } });
+      if (ticket) {
+        ticket.etaText = `Refresh #${refreshCode} (${refreshType}): ${providerRes.status}`;
+        if (providerRes.status === "ACCEPTED" || providerRes.status === "PENDING") {
+          ticket.status = "In Progress";
+        }
+        await ticketRepo.save(ticket);
+      }
+    }
+
+    return {
+      ...this.serializeRefreshLog(log),
+      supportedRefreshTypes: supportedTypes,
+      message: providerRes.message,
+      connection: connectionEntity ? this.serializeConnection(connectionEntity) : undefined,
+      customer: lookupEntity ? this.serializeDealerCustomer(lookupEntity) : null,
+    };
+    } catch (err) {
+      if (lockKey) {
+        await removeIdempotencyKey(lockKey).catch(() => {});
+      }
+      throw err;
+    }
+  }
+
+  async listSignalRefreshHistory(userId: number, limit = 10, isAdmin = false) {
+    const safeLimit = Math.max(1, Math.min(50, Number(limit) || 10));
+    const rows = await dataSource.getRepository(DthSignalRefreshLog).find({
+      where: isAdmin ? {} : { user_id: userId },
+      order: { id: "DESC" },
+      take: safeLimit,
+    });
+    return rows.map((r) => this.serializeRefreshLog(r));
+  }
+
+  async getSignalRefreshStatus(userId: number, refreshCode: string, isAdmin = false) {
+    const repo = dataSource.getRepository(DthSignalRefreshLog);
+    const whereClause = isAdmin
+      ? { refreshCode: String(refreshCode || "").trim() }
+      : { refreshCode: String(refreshCode || "").trim(), user_id: userId };
+    const log = await repo.findOne({ where: whereClause });
+    if (!log) {
+      throw new ApiError(404, "Signal refresh record not found");
+    }
+
+    const adapter = getDthProviderAdapter();
+    if (
+      log.providerRef &&
+      (log.status === "SUBMITTED" || log.status === "ACCEPTED" || log.status === "PENDING") &&
+      typeof adapter.getRefreshStatus === "function" &&
+      adapter.capabilities.refreshStatusTracking
+    ) {
+      const checked = await adapter.getRefreshStatus({
+        providerRef: log.providerRef,
+        subscriberId: log.subscriberId,
+        operatorId: log.operatorId as DthOperatorId,
+      });
+      if (checked.supported && checked.status !== log.status) {
+        log.status = checked.status;
+        if (checked.status === "EXECUTED" || checked.status === "FAILED" || checked.status === "TIMEOUT") {
+          log.completedAt = checked.checkedAt;
+        }
+        if (checked.status === "FAILED" || checked.status === "TIMEOUT") {
+          log.failureReason = checked.message;
+        }
+        await repo.save(log);
+      }
+      return {
+        ...this.serializeRefreshLog(log),
+        message: checked.message,
+      };
+    }
+
+    return {
+      ...this.serializeRefreshLog(log),
+      message:
+        log.failureReason ||
+        (log.status === "EXECUTED"
+          ? "The operator confirmed that the refresh command was executed."
+          : log.status === "ACCEPTED"
+            ? "Your refresh request has been accepted by the operator."
+            : log.status === "PENDING"
+              ? "Your refresh request is processing. Waiting for provider confirmation."
+              : log.status === "NOT_CONFIGURED"
+                ? "Real refresh integration is not configured for this operator."
+                : log.status === "UNSUPPORTED"
+                  ? "This operator does not support this refresh operation through the connected provider."
+                  : `Current status: ${log.status}`),
+    };
+  }
+
+  getSignalProvidersHealth() {
+    const diag = getDthProviderDiagnostics();
+    const adapter = getDthProviderAdapter();
+    const supportedRefreshTypes = adapter.capabilities.supportedRefreshTypes || [];
+    const canRefresh = Boolean(adapter.capabilities.refreshSignal);
+
+    return {
+      activeProvider: {
+        providerId: diag.providerId,
+        displayName: diag.displayName,
+        isLive: diag.isLive,
+        status: diag.status,
+        available: diag.available,
+        missingEnvVars: diag.missingEnvVars,
+        timeoutMs: diag.timeoutMs,
+        lastSuccessfulRequestAt: diag.lastSuccessfulRequestAt || null,
+        lastErrorAt: diag.lastErrorAt || null,
+        lastErrorCode: diag.lastErrorCode || null,
+        lastErrorMessage: diag.lastErrorMessage || null,
+      },
+      operators: DTH_OPERATORS.map((op) => ({
+        operatorId: op.id,
+        operatorName: op.name,
+        shortName: op.shortName,
+        providerName: diag.displayName,
+        credentialsConfigured: diag.available && diag.isLive,
+        lookupSupported: Boolean(adapter.capabilities.lookupSubscriber),
+        refreshSupported: canRefresh,
+        supportedRefreshTypes,
+        refreshStatusTracking: Boolean(adapter.capabilities.refreshStatusTracking),
+        integrationStatus:
+          diag.providerId === "unconfigured"
+            ? "NOT_CONFIGURED"
+            : canRefresh
+              ? diag.isLive
+                ? "CONFIGURED"
+                : "SANDBOX"
+              : "UNSUPPORTED",
+        lastSuccessfulCheck: diag.lastSuccessfulRequestAt || null,
+        lastError: diag.lastErrorMessage || null,
+      })),
+    };
   }
 
   // ═══════════════════════════════════════════════════════════════════════════

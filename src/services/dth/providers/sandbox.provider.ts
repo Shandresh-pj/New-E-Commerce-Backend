@@ -65,6 +65,8 @@ export class SandboxDthProvider implements IDthProviderAdapter {
     executeRecharge: true,
     checkTransactionStatus: false,
     refreshSignal: true,
+    supportedRefreshTypes: ["quick", "heavy", "stb_reset"],
+    refreshStatusTracking: false,
   };
 
   async detectOperator(subscriberId: string): Promise<ProviderDetectionResult> {
@@ -236,12 +238,18 @@ export class SandboxDthProvider implements IDthProviderAdapter {
   async refreshSignal(input: {
     subscriberId: string;
     operatorId: DthOperatorId;
+    refreshType?: "quick" | "heavy" | "stb_reset";
   }): Promise<ProviderSignalResult> {
+    const mode = input.refreshType || "heavy";
+    const token = crypto.randomBytes(4).toString("hex").toUpperCase();
     return {
-      confirmed: true,
+      confirmed: false,
+      status: "ACCEPTED",
+      refreshType: mode,
+      providerRef: `SIM-REF-${input.operatorId.toUpperCase()}-${token}`,
       isSimulated: true,
       providerId: this.providerId,
-      message: `Sandbox heavy refresh dispatched to ${DTH_OPERATOR_MAP[input.operatorId].shortName} (${input.subscriberId}).`,
+      message: `Sandbox ${mode} refresh accepted for ${DTH_OPERATOR_MAP[input.operatorId].shortName} (${input.subscriberId}). Not sent to a physical Set-Top Box.`,
     };
   }
 }

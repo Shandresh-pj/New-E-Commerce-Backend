@@ -6,6 +6,7 @@ import {
   DthDealerProfile,
   DthPack,
   DthPayment,
+  DthSignalRefreshLog,
   DthTicket,
   DthTransaction,
   DthWalletTransaction,
@@ -27,6 +28,7 @@ const DTH_ENTITIES = [
   DthTicket,
   DthWalletTransaction,
   DthPayment,
+  DthSignalRefreshLog,
 ] as const;
 
 const DTH_USER_TYPES: UserType[] = [UserType.DTH_DEALER, UserType.DTH_CUSTOMER];

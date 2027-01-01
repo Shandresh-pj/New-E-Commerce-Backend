@@ -30,6 +30,8 @@ export class UnconfiguredDthProvider implements IDthProviderAdapter {
     executeRecharge: false,
     checkTransactionStatus: false,
     refreshSignal: false,
+    supportedRefreshTypes: [],
+    refreshStatusTracking: false,
   };
 
   async detectOperator(): Promise<ProviderDetectionResult> {
@@ -124,9 +126,11 @@ export class UnconfiguredDthProvider implements IDthProviderAdapter {
   async refreshSignal(): Promise<ProviderSignalResult> {
     return {
       confirmed: false,
+      status: "NOT_CONFIGURED",
+      providerRef: null,
       isSimulated: false,
       providerId: this.providerId,
-      message: NOT_CONFIGURED_MSG,
+      message: "Real refresh integration is not configured for this operator.",
     };
   }
 }
