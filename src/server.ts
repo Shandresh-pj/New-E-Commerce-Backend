@@ -14,6 +14,7 @@ import { EmailService } from "./utils/sendEmailOtp";
 import { redisClient } from "./config/redis";
 import { ensureUploadDirectories } from "./config/storage";
 import { getDthProviderDiagnostics } from "./services/dth/providers/provider-registry";
+import { ensureDthSchema } from "./services/dth/dthSchema";
 
 // =============================================================================
 // ENVIRONMENT VALIDATION
@@ -202,6 +203,18 @@ async function initDatabase() {
 
   await seedRoles();
   await seedMenus();
+
+  // Ensure additive DTH Hub schema directly from TypeORM entities & UserType enum.
+  // Safe & idempotent: creates missing tables and adds missing columns only; never drops data.
+  // Runs even when DB_SYNC=false in production (since server.ts skips full synchronize()).
+  if (tablesExist) {
+    try {
+      await ensureDthSchema(dataSource);
+    } catch (dthErr: any) {
+      console.error("[DB] DTH Hub schema verification failed:", dthErr?.message || dthErr);
+    }
+  }
+
   console.log("[DB] Database ready.");
 }
 
