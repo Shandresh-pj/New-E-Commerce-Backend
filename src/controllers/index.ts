@@ -151,3 +151,7 @@ export const medicineController        = new MedicineController();
 export const pharmacyPosController     = new PharmacyPosController();
 export const stockApprovalHcController = new StockApprovalHcController();
 export const medicineExpiryController  = new MedicineExpiryController();
+
+// ── DTH Hub Module ──────────────────────────────────────────────────────────
+import { DthController } from "./dth.controller";
+export const dthController             = new DthController();

@@ -93,7 +93,7 @@ const corsOptions: cors.CorsOptions = {
     : true, // Development: allow all origins
   credentials: true,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept", "Origin"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept", "Origin", "X-Request-Id", "Idempotency-Key"],
   exposedHeaders: ["X-Cache", "X-Total-Count"],
   preflightContinue: false,
   optionsSuccessStatus: 204,

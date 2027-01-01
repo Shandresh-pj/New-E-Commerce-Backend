@@ -67,7 +67,9 @@ const menusToSeed = [
   { name: 'Banner Management', path: '/marketing/banners', icon: 'view_carousel', webIcon: 'bi-images', appIcon: 'view_carousel' },
   { name: 'Create Banner', path: '/marketing/banners/create', icon: 'add_photo_alternate', webIcon: 'bi-plus-square-fill', appIcon: 'add_photo_alternate' },
   { name: 'Banner Analytics', path: '/marketing/banners/analytics', icon: 'analytics', webIcon: 'bi-graph-up-arrow', appIcon: 'analytics' },
-  { name: 'Banner Settings', path: '/marketing/banners/settings', icon: 'tune', webIcon: 'bi-sliders2', appIcon: 'tune' }
+  { name: 'Banner Settings', path: '/marketing/banners/settings', icon: 'tune', webIcon: 'bi-sliders2', appIcon: 'tune' },
+  // DTH Hub Management (Admin Console)
+  { name: 'DTH Hub', path: '/dth-hub', icon: 'tv', webIcon: 'bi-tv-fill', appIcon: 'live_tv' }
 ];
 
 export async function seedMenus() {

@@ -13,6 +13,7 @@ import { startBannerScheduler } from "./jobs/bannerScheduler.job";
 import { EmailService } from "./utils/sendEmailOtp";
 import { redisClient } from "./config/redis";
 import { ensureUploadDirectories } from "./config/storage";
+import { getDthProviderDiagnostics } from "./services/dth/providers/provider-registry";
 
 // =============================================================================
 // ENVIRONMENT VALIDATION
@@ -239,6 +240,17 @@ async function startServer() {
       console.log(`   Swagger: http://localhost:${port}/pjsv`);
       console.log(`   Health:  http://localhost:${port}/health`);
       console.log(`   Env:     ${process.env.NODE_ENV || "development"}`);
+
+      // Safe DTH provider startup diagnostics (NEVER prints secret values)
+      const dthDiag = getDthProviderDiagnostics();
+      console.log(
+        `[DTH Provider] id=${dthDiag.providerId} name="${dthDiag.displayName}" status=${dthDiag.status} live=${dthDiag.isLive} timeout=${dthDiag.timeoutMs}ms`
+      );
+      if (dthDiag.missingEnvVars.length > 0) {
+        console.warn(
+          `[DTH Provider] Missing env vars: ${dthDiag.missingEnvVars.join(", ")} (see .env.example)`
+        );
+      }
 
       // Start attendance background cron jobs
       startAttendanceCron();

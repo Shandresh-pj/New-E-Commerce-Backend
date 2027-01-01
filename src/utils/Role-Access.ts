@@ -12,6 +12,9 @@ export enum UserType {
   DOCTOR         = "Doctor",
   PHARMACIST     = "Pharmacist",
   RECEPTIONIST   = "Receptionist",
+  // ── DTH Hub roles ─────────────────────────────────────────────────────
+  DTH_DEALER     = "Dth-Delar",
+  DTH_CUSTOMER   = "Dth-Customer",
 }
 
 export enum StatusType {
@@ -48,4 +51,7 @@ export const ROLE_PERMISSIONS: Record<UserType, {
   [UserType.DOCTOR]:         { canCreate: true,  canRead: true,  canUpdate: true,  canDelete: false, canApprove: false },
   [UserType.PHARMACIST]:     { canCreate: true,  canRead: true,  canUpdate: true,  canDelete: false, canApprove: true  },
   [UserType.RECEPTIONIST]:   { canCreate: true,  canRead: true,  canUpdate: false, canDelete: false, canApprove: false },
+  // ── DTH Hub roles ─────────────────────────────────────────────────────
+  [UserType.DTH_DEALER]:     { canCreate: true,  canRead: true,  canUpdate: true,  canDelete: false, canApprove: false },
+  [UserType.DTH_CUSTOMER]:   { canCreate: true,  canRead: true,  canUpdate: true,  canDelete: false, canApprove: false },
 };

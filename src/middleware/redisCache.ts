@@ -62,6 +62,7 @@ const UNCACHEABLE_ROUTE_PREFIXES = [
   "/api/auth",
   "/api/otp",
   "/api/checkout",
+  "/api/dth",
   "/wishlist",
   "/cart",
   "/address",
@@ -72,6 +73,7 @@ const UNCACHEABLE_ROUTE_PREFIXES = [
   "/auth",
   "/otp",
   "/checkout",
+  "/dth",
 ];
 
 function isPrivateOrVolatileRoute(url: string): boolean {

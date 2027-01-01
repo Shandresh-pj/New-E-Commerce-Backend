@@ -1,4 +1,4 @@
-﻿import { Response, NextFunction } from "express";
+import { Response, NextFunction } from "express";
 import { UserType, ROLE_PERMISSIONS } from "../utils/Role-Access";
 
 // Security: Only fields set by authenticate.middleware.ts (from verified JWT) are trusted.
@@ -171,8 +171,14 @@ export function authorize(opts: AuthorizeOptions = {}) {
       UserType.DELIVERY_BOY,
     ];
 
-    if (userType !== UserType.CUSTOMER) {
+    if (
+      userType !== UserType.CUSTOMER &&
+      userType !== UserType.DTH_DEALER &&
+      userType !== UserType.DTH_CUSTOMER
+    ) {
       req.companyId = effectiveCompanyId ? Number(effectiveCompanyId) : 1;
+    } else if (effectiveCompanyId) {
+      req.companyId = Number(effectiveCompanyId);
     }
 
     if (branchScopedRoles.includes(userType)) {
